@@ -79,6 +79,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isUpdatingEngine = MutableStateFlow(false)
     val isUpdatingEngine: StateFlow<Boolean> = _isUpdatingEngine.asStateFlow()
 
+    private val _isSyncingCookies = MutableStateFlow(false)
+    val isSyncingCookies: StateFlow<Boolean> = _isSyncingCookies.asStateFlow()
+
     // In-app APK Auto-Updater state
     private val _availableUpdate = MutableStateFlow<UpdateInfo?>(null)
     val availableUpdate: StateFlow<UpdateInfo?> = _availableUpdate.asStateFlow()
@@ -315,6 +318,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.clearCookies()
         _hasCookies.value = false
         showInfo("cookies.txt removed.")
+    }
+
+    fun syncCookiesFromUrl(rawUrl: String) {
+        val url = rawUrl.trim()
+        if (!url.startsWith("https://", true)) {
+            showError("Enter a valid https:// raw cookies.txt URL.")
+            return
+        }
+        if (_isSyncingCookies.value) return
+        _isSyncingCookies.value = true
+        updateSettings { it.copy(cookiesSourceUrl = url) }
+        viewModelScope.launch(Dispatchers.IO) {
+            var conn: java.net.HttpURLConnection? = null
+            try {
+                conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
+                    setRequestProperty("User-Agent", "UniLoader-Android")
+                }
+                if (conn.responseCode !in 200..299) {
+                    throw IllegalStateException("HTTP ${conn.responseCode}")
+                }
+                val content = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                if (content.length > 1024 * 1024) {
+                    throw IllegalStateException("Cookies file is too large (>1MB)")
+                }
+                if (prefs.saveCookies(content)) {
+                    _hasCookies.value = true
+                    showInfo("Cookies synced from URL!")
+                } else {
+                    showError("Downloaded cookies file is empty.")
+                }
+            } catch (e: Exception) {
+                showError("Cookie sync failed: ${e.message}")
+            } finally {
+                conn?.disconnect()
+                _isSyncingCookies.value = false
+            }
+        }
     }
 
     fun updateEngine(nightly: Boolean) {

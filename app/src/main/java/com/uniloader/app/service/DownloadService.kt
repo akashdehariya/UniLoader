@@ -205,7 +205,8 @@ class DownloadService : Service() {
             } else {
                 // 2. Check if URL itself is a direct image / video / audio / file link
                 val directKind = UniversalMediaExtractor.probeDirectMediaKind(task.url, cookies)
-                if (directKind != null && (task.mode == DownloadMode.AUTO_MEDIA || directKind == MediaKind.IMAGE || directKind == MediaKind.FILE)) {
+                val isSmartMode = task.mode == DownloadMode.AUTO_MEDIA || task.mode == DownloadMode.AUTO_HIGH_QUALITY
+                if (directKind != null && (isSmartMode || directKind == MediaKind.IMAGE || directKind == MediaKind.FILE)) {
                     val baseName = task.url.substringBefore('?').substringAfterLast('/')
                         .substringBeforeLast('.').ifBlank { "media_${System.currentTimeMillis()}" }
                     val file = UniversalMediaExtractor.downloadDirectFile(
@@ -297,8 +298,8 @@ class DownloadService : Service() {
                         }
                     }
 
-                    // 4. Smart universal fallback for AUTO_MEDIA: grab photos & videos straight from webpage!
-                    if (collectedFiles.isEmpty() && task.mode == DownloadMode.AUTO_MEDIA &&
+                    // 4. Smart universal fallback for AUTO_MEDIA / AUTO_HIGH_QUALITY: grab photos & videos straight from webpage!
+                    if (collectedFiles.isEmpty() && isSmartMode &&
                         !DownloadQueueController.isCancelled(task.id)
                     ) {
                         usedFallback = true

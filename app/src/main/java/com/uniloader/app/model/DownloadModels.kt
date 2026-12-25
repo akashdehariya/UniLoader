@@ -24,10 +24,16 @@ enum class DownloadMode(
     val group: String,
     val isAudio: Boolean = false
 ) {
+    AUTO_HIGH_QUALITY(
+        "auto_hq",
+        "Auto High Quality",
+        "Auto-fetches highest available quality (up to 4K/1080p) + best audio, or full-res photos",
+        "Smart"
+    ),
     AUTO_MEDIA(
         "auto_media",
         "Auto (All)",
-        "Smart detect • Downloads video, photo, audio or direct file",
+        "Smart detect • Low-RAM video, photo, audio or direct file",
         "Smart"
     ),
     PHOTOS_ALL(
@@ -95,7 +101,7 @@ enum class DownloadMode(
     );
 
     companion object {
-        fun fromId(id: String): DownloadMode = entries.firstOrNull { it.id == id } ?: AUTO_MEDIA
+        fun fromId(id: String): DownloadMode = entries.firstOrNull { it.id == id } ?: AUTO_HIGH_QUALITY
     }
 }
 
@@ -124,7 +130,8 @@ data class MediaPreview(
     val durationSec: Long,
     val thumbnailUrl: String?,
     val extractor: String,
-    val photoCount: Int = 0
+    val photoCount: Int = 0,
+    val maxQualityLabel: String = ""
 )
 
 data class DownloadTask(
@@ -162,10 +169,11 @@ data class HistoryItem(
 )
 
 data class AppSettings(
-    val defaultMode: DownloadMode = DownloadMode.AUTO_MEDIA,
+    val defaultMode: DownloadMode = DownloadMode.AUTO_HIGH_QUALITY,
     val saveLocation: SaveLocation = SaveLocation.GALLERY,
     val lowRamMode: Boolean = true,
     val embedThumbnail: Boolean = true,
     val defaultSubtitles: Boolean = false,
-    val subtitleLangs: String = "en,hi"
+    val subtitleLangs: String = "en,hi",
+    val cookiesSourceUrl: String = ""
 )

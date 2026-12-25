@@ -481,7 +481,7 @@ private fun DownloadTab(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusBadge(if (engineReady) "Engine Ready" else "Loading...", engineReady)
-                    StatusBadge("All Media", true)
+                    StatusBadge("Auto HQ", true)
                     StatusBadge(if (hasCookies) "Cookies On" else "No Cookies", hasCookies)
                 }
                 val updateBanner by viewModel.availableUpdate.collectAsState()
@@ -653,6 +653,23 @@ private fun DownloadTab(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (info.maxQualityLabel.isNotBlank()) {
+                                Spacer(Modifier.height(5.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(SuccessGreen.copy(alpha = 0.2f))
+                                        .border(1.dp, SuccessGreen.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        "Max Quality: ${info.maxQualityLabel}",
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFA7F3D0),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -765,7 +782,10 @@ private fun DownloadTab(
         }
 
         // Gradient Download CTA
-        val canDownload = engineReady || selectedMode == DownloadMode.PHOTOS_ALL || selectedMode == DownloadMode.AUTO_MEDIA
+        val canDownload = engineReady ||
+            selectedMode == DownloadMode.PHOTOS_ALL ||
+            selectedMode == DownloadMode.AUTO_MEDIA ||
+            selectedMode == DownloadMode.AUTO_HIGH_QUALITY
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -785,8 +805,11 @@ private fun DownloadTab(
                 Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (selectedMode == DownloadMode.PHOTOS_ALL) "Save Photos to Gallery"
-                    else "Download to Gallery",
+                    when (selectedMode) {
+                        DownloadMode.PHOTOS_ALL -> "Save Photos to Gallery"
+                        DownloadMode.AUTO_HIGH_QUALITY -> "Download Auto High Quality"
+                        else -> "Download to Gallery"
+                    },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White
@@ -857,10 +880,25 @@ private fun LibraryTab(viewModel: MainViewModel) {
         }
 
         item {
+            if (history.isNotEmpty()) {
+                val vidCount = history.count { it.modeLabel.equals("VIDEO", true) }
+                val photoCount = history.count { it.modeLabel.equals("PHOTO", true) }
+                val audioCount = history.count { it.modeLabel.equals("AUDIO", true) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LibraryStatChip("All", history.size.toString(), AccentIndigo, Modifier.weight(1f))
+                    LibraryStatChip("Videos", vidCount.toString(), AccentCyan, Modifier.weight(1f))
+                    LibraryStatChip("Photos", photoCount.toString(), InstagramPink, Modifier.weight(1f))
+                    LibraryStatChip("Audio", audioCount.toString(), AccentPurple, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp),
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -927,10 +965,12 @@ private fun SettingsTab(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsState()
     val hasCookies by viewModel.hasCookies.collectAsState()
     val isUpdating by viewModel.isUpdatingEngine.collectAsState()
+    val isSyncingCookies by viewModel.isSyncingCookies.collectAsState()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val message by viewModel.message.collectAsState()
     var cookiesInput by remember { mutableStateOf("") }
+    var cookiesUrlInput by remember(settings.cookiesSourceUrl) { mutableStateOf(settings.cookiesSourceUrl) }
     val context = LocalContext.current
 
     val filePicker = rememberLauncherForActivityResult(
@@ -1021,10 +1061,28 @@ private fun SettingsTab(viewModel: MainViewModel) {
                     StatusBadge(if (hasCookies) "Saved" else "Not set", hasCookies)
                 }
                 Text(
-                    "Optional: Import Netscape cookies.txt for private/login-gated Reels, photos, posts, or age-restricted videos.",
+                    "Optional: Import Netscape cookies.txt locally for private/login-gated Reels or posts. Security tip: never upload personal cookies.txt to a public GitHub repo.",
                     fontSize = 11.5.sp,
                     color = TextMuted
                 )
+                OutlinedTextField(
+                    value = cookiesUrlInput,
+                    onValueChange = { cookiesUrlInput = it },
+                    label = { Text("Private cookies.txt URL (optional https://)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                OutlinedButton(
+                    onClick = { viewModel.syncCookiesFromUrl(cookiesUrlInput) },
+                    enabled = !isSyncingCookies && cookiesUrlInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isSyncingCookies) "Syncing..." else "Sync from Private URL", fontSize = 12.sp)
+                }
                 OutlinedTextField(
                     value = cookiesInput,
                     onValueChange = { cookiesInput = it },
@@ -1511,6 +1569,21 @@ private fun HistoryCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LibraryStatChip(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(SurfaceDark)
+            .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = accent)
+        Text(label, fontSize = 10.5.sp, color = TextMuted)
     }
 }
 

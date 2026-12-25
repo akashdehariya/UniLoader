@@ -77,13 +77,25 @@ object YtDlpEngine {
                     request.addOption("--cookies", it.absolutePath)
                 }
                 val info = YoutubeDL.getInstance().getInfo(request)
+                val maxHeight = info.formats
+                    ?.mapNotNull { f -> if (f.height > 0) f.height else null }
+                    ?.maxOrNull() ?: 0
+                val qualityLabel = when {
+                    maxHeight >= 2160 -> "4K (${maxHeight}p)"
+                    maxHeight >= 1440 -> "2K (${maxHeight}p)"
+                    maxHeight >= 1080 -> "Full HD (${maxHeight}p)"
+                    maxHeight >= 720 -> "HD (${maxHeight}p)"
+                    maxHeight > 0 -> "${maxHeight}p"
+                    else -> ""
+                }
                 return MediaPreview(
                     url = url,
                     title = info.title ?: "Untitled Media",
                     uploader = info.uploader ?: info.extractorKey ?: "",
                     durationSec = info.duration.toLong(),
                     thumbnailUrl = info.thumbnail,
-                    extractor = info.extractorKey ?: ""
+                    extractor = info.extractorKey ?: "",
+                    maxQualityLabel = qualityLabel
                 )
             } catch (e: Exception) {
                 lastError = e
@@ -141,6 +153,12 @@ object YtDlpEngine {
         }
 
         when (task.mode) {
+            DownloadMode.AUTO_HIGH_QUALITY -> {
+                // Always fetch the highest available video resolution + best audio, merge to MP4
+                request.addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best")
+                request.addOption("--format-sort", "res,fps,ext:mp4:m4a")
+                request.addOption("--merge-output-format", "mp4")
+            }
             DownloadMode.AUTO_MEDIA -> {
                 // Best single-stream MP4 up to 720p on low-RAM phones, else best available media
                 if (settings.lowRamMode) {

@@ -17,7 +17,8 @@ class PreferencesStore(context: Context) {
     fun loadSettings(): AppSettings {
         return AppSettings(
             defaultMode = DownloadMode.fromId(
-                prefs.getString("default_mode", DownloadMode.VIDEO_720.id) ?: DownloadMode.VIDEO_720.id
+                prefs.getString("default_mode", DownloadMode.AUTO_HIGH_QUALITY.id)
+                    ?: DownloadMode.AUTO_HIGH_QUALITY.id
             ),
             saveLocation = SaveLocation.fromId(
                 prefs.getString("save_location", SaveLocation.GALLERY.id) ?: SaveLocation.GALLERY.id
@@ -25,7 +26,8 @@ class PreferencesStore(context: Context) {
             lowRamMode = prefs.getBoolean("low_ram_mode", true),
             embedThumbnail = prefs.getBoolean("embed_thumbnail", true),
             defaultSubtitles = prefs.getBoolean("default_subtitles", false),
-            subtitleLangs = prefs.getString("subtitle_langs", "en,hi") ?: "en,hi"
+            subtitleLangs = prefs.getString("subtitle_langs", "en,hi") ?: "en,hi",
+            cookiesSourceUrl = prefs.getString("cookies_source_url", "") ?: ""
         )
     }
 
@@ -37,6 +39,7 @@ class PreferencesStore(context: Context) {
             .putBoolean("embed_thumbnail", settings.embedThumbnail)
             .putBoolean("default_subtitles", settings.defaultSubtitles)
             .putString("subtitle_langs", settings.subtitleLangs)
+            .putString("cookies_source_url", settings.cookiesSourceUrl)
             .apply()
     }
 

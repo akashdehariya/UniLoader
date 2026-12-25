@@ -73,5 +73,5 @@ jobs:
           else
             gh release create "$TAG" app/build/outputs/apk/release/*.apk \
               --title "UniLoader $TAG" \
-              --notes "What's new in ${TAG}: Dedicated About App card with 1-tap Share App Link, Copy Link & GitHub repo button, Quick Share App button on Home header, and GitHub link in Developer Connect section."
+              --notes "What's new in ${TAG}: New Auto High Quality mode (auto-fetches max 4K/2K/1080p/720p + best audio), Max Quality badge on Preview, Library stats strip (All/Videos/Photos/Audio), and optional Private Cookies URL Sync in Settings. (For account safety, personal cookies are never stored on GitHub.)"
           fi
