@@ -73,8 +73,5 @@ jobs:
           else
             gh release create "$TAG" app/build/outputs/apk/release/*.apk \
               --title "UniLoader $TAG" \
-              --notes "What's new in $TAG:
-- Dedicated About App card with 1-tap Share App Link, Copy Link & GitHub repo button
-- Quick Share App button added right on the Home header
-- GitHub link added to Developer Connect section"
+              --notes "What's new in ${TAG}: Dedicated About App card with 1-tap Share App Link, Copy Link & GitHub repo button, Quick Share App button on Home header, and GitHub link in Developer Connect section."
           fi
