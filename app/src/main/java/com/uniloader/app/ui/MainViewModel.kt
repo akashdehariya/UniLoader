@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.uniloader.app.BuildConfig
 import com.uniloader.app.UniLoaderApp
 import com.uniloader.app.data.PreferencesStore
 import com.uniloader.app.engine.YtDlpEngine
@@ -14,11 +15,15 @@ import com.uniloader.app.model.HistoryItem
 import com.uniloader.app.model.MediaPreview
 import com.uniloader.app.service.DownloadQueueController
 import com.uniloader.app.service.DownloadService
+import com.uniloader.app.update.AppUpdater
+import com.uniloader.app.update.InstallResult
+import com.uniloader.app.update.UpdateInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.UUID
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -73,6 +78,101 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isUpdatingEngine = MutableStateFlow(false)
     val isUpdatingEngine: StateFlow<Boolean> = _isUpdatingEngine.asStateFlow()
+
+    // In-app APK Auto-Updater state
+    private val _availableUpdate = MutableStateFlow<UpdateInfo?>(null)
+    val availableUpdate: StateFlow<UpdateInfo?> = _availableUpdate.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _isDownloadingUpdate = MutableStateFlow(false)
+    val isDownloadingUpdate: StateFlow<Boolean> = _isDownloadingUpdate.asStateFlow()
+
+    private val _updateProgress = MutableStateFlow(0f)
+    val updateProgress: StateFlow<Float> = _updateProgress.asStateFlow()
+
+    private val _updateStatusText = MutableStateFlow("")
+    val updateStatusText: StateFlow<String> = _updateStatusText.asStateFlow()
+
+    private val _downloadedUpdateFile = MutableStateFlow<File?>(null)
+    val downloadedUpdateFile: StateFlow<File?> = _downloadedUpdateFile.asStateFlow()
+
+    private val _showUpdateDialog = MutableStateFlow(false)
+    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+
+    init {
+        checkForAppUpdate(manual = false)
+    }
+
+    fun dismissUpdateDialog() {
+        _showUpdateDialog.value = false
+    }
+
+    fun openUpdateDialog() {
+        if (_availableUpdate.value != null) _showUpdateDialog.value = true
+    }
+
+    fun checkForAppUpdate(manual: Boolean) {
+        if (_isCheckingUpdate.value) return
+        _isCheckingUpdate.value = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val update = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)
+                if (update != null) {
+                    _availableUpdate.value = update
+                    _showUpdateDialog.value = true
+                    if (manual) showInfo("New version v${update.latestVersion} available!")
+                } else if (manual) {
+                    showInfo("You're on the latest version (v${BuildConfig.VERSION_NAME}).")
+                }
+            } catch (e: Exception) {
+                if (manual) showError("Could not check updates: ${e.message}")
+            } finally {
+                _isCheckingUpdate.value = false
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val update = _availableUpdate.value ?: return
+        if (_isDownloadingUpdate.value) return
+        _isDownloadingUpdate.value = true
+        _updateProgress.value = 0f
+        _updateStatusText.value = "Starting download..."
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val apkFile = AppUpdater.downloadUpdateApk(app, update) { pct, label ->
+                    _updateProgress.value = pct
+                    _updateStatusText.value = label
+                }
+                _downloadedUpdateFile.value = apkFile
+                _updateProgress.value = 100f
+                _updateStatusText.value = "Ready to install!"
+                val res = AppUpdater.installApk(app, apkFile)
+                if (res == InstallResult.NEEDS_PERMISSION) {
+                    _updateStatusText.value = "Allow 'Install unknown apps' for UniLoader, then tap Install."
+                }
+            } catch (e: Exception) {
+                _updateStatusText.value = "Update failed: ${e.message}"
+                showError("Update download failed: ${e.message}")
+            } finally {
+                _isDownloadingUpdate.value = false
+            }
+        }
+    }
+
+    fun retryInstallDownloadedUpdate() {
+        val apk = _downloadedUpdateFile.value ?: return
+        try {
+            val res = AppUpdater.installApk(app, apk)
+            if (res == InstallResult.NEEDS_PERMISSION) {
+                _updateStatusText.value = "Allow 'Install unknown apps' for UniLoader, then tap Install."
+            }
+        } catch (e: Exception) {
+            showError("Could not launch installer: ${e.message}")
+        }
+    }
 
     fun setUrl(value: String) {
         _url.value = value

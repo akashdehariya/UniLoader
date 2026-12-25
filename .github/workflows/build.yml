@@ -35,7 +35,23 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Prepare permanent signing keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/uniloader-release.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/uniloader-release.p12" >> "$GITHUB_ENV"
+            echo "Permanent signing keystore loaded."
+          else
+            echo "No KEYSTORE_BASE64 secret set; using debug keystore fallback."
+          fi
+
       - name: Build APKs (arm64, armeabi-v7a, universal)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --stacktrace
 
       - name: Upload APK artifacts
@@ -57,5 +73,5 @@ jobs:
           else
             gh release create "$TAG" app/build/outputs/apk/release/*.apk \
               --title "UniLoader $TAG" \
-              --notes "Universal Android Photo, Video & Audio Downloader by Akash Dehariya. Supports YouTube, Instagram, TikTok, Facebook, X, Pinterest, Reddit & any webpage! Download app-arm64-v8a-release.apk for modern phones or app-universal-release.apk for any phone."
+              --notes "Universal Android Photo, Video & Audio Downloader by Akash Dehariya. Now includes In-App Auto-Updater! Download app-arm64-v8a-release.apk for modern phones or app-universal-release.apk for any phone."
           fi

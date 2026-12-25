@@ -50,7 +50,9 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -93,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.uniloader.app.BuildConfig
 import com.uniloader.app.EngineInitState
 import com.uniloader.app.engine.YtDlpEngine
 import com.uniloader.app.model.DeveloperLinks
@@ -126,11 +129,104 @@ fun MainScreen(viewModel: MainViewModel) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tasks by viewModel.tasks.collectAsState()
     val engineState by viewModel.engineState.collectAsState()
+    val availableUpdate by viewModel.availableUpdate.collectAsState()
+    val showUpdateDialog by viewModel.showUpdateDialog.collectAsState()
+    val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsState()
+    val updateProgress by viewModel.updateProgress.collectAsState()
+    val updateStatusText by viewModel.updateStatusText.collectAsState()
+    val downloadedUpdateFile by viewModel.downloadedUpdateFile.collectAsState()
 
     LaunchedEffect(tasks) {
         if (tasks.any { it.status == TaskStatus.COMPLETED }) {
             viewModel.refreshHistory()
         }
+    }
+
+    if (showUpdateDialog && availableUpdate != null) {
+        val update = availableUpdate!!
+        val sizeMb = if (update.sizeBytes > 0L) {
+            String.format(Locale.US, "%.1f MB", update.sizeBytes / 1_048_576.0)
+        } else ""
+        AlertDialog(
+            onDismissRequest = { if (!isDownloadingUpdate) viewModel.dismissUpdateDialog() },
+            containerColor = SurfaceDark,
+            titleContentColor = TextPrimary,
+            textContentColor = TextMuted,
+            icon = {
+                Icon(
+                    Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    tint = AccentCyan,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Update Available • v${update.latestVersion}",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Current: v${BuildConfig.VERSION_NAME}  →  New: v${update.latestVersion}" +
+                            if (sizeMb.isNotBlank()) "  ($sizeMb)" else "",
+                        color = AccentCyan,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        update.releaseNotes,
+                        fontSize = 12.5.sp,
+                        color = TextPrimary,
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isDownloadingUpdate || updateStatusText.isNotBlank()) {
+                        LinearProgressIndicator(
+                            progress = { (updateProgress / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                            color = AccentCyan,
+                            trackColor = BgDark
+                        )
+                        Text(
+                            if (isDownloadingUpdate) "${updateProgress.toInt()}% • $updateStatusText" else updateStatusText,
+                            fontSize = 11.5.sp,
+                            color = AccentCyan
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (downloadedUpdateFile != null && !isDownloadingUpdate) {
+                    Button(
+                        onClick = { viewModel.retryInstallDownloadedUpdate() },
+                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
+                    ) {
+                        Text("Install Now", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = { viewModel.downloadAndInstallUpdate() },
+                        enabled = !isDownloadingUpdate,
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentIndigo)
+                    ) {
+                        Text(if (isDownloadingUpdate) "Downloading..." else "Update Now", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                if (!isDownloadingUpdate) {
+                    TextButton(onClick = { viewModel.dismissUpdateDialog() }) {
+                        Text("Later", color = TextMuted)
+                    }
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -353,7 +449,7 @@ private fun DownloadTab(
                                         .background(AccentCyan.copy(alpha = 0.2f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    Text("v1.1", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                                    Text("v${BuildConfig.VERSION_NAME}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
                                 }
                             }
                             Text(
@@ -368,6 +464,32 @@ private fun DownloadTab(
                     StatusBadge(if (engineReady) "Engine Ready" else "Loading...", engineReady)
                     StatusBadge("All Media", true)
                     StatusBadge(if (hasCookies) "Cookies On" else "No Cookies", hasCookies)
+                }
+                val updateBanner by viewModel.availableUpdate.collectAsState()
+                updateBanner?.let { upd ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SuccessGreen.copy(alpha = 0.2f))
+                            .border(1.dp, SuccessGreen.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                            .clickable { viewModel.openUpdateDialog() }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "New update v${upd.latestVersion} ready!",
+                                color = Color(0xFFA7F3D0),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text("Tap to update", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -786,6 +908,8 @@ private fun SettingsTab(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsState()
     val hasCookies by viewModel.hasCookies.collectAsState()
     val isUpdating by viewModel.isUpdatingEngine.collectAsState()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
+    val availableUpdate by viewModel.availableUpdate.collectAsState()
     val message by viewModel.message.collectAsState()
     var cookiesInput by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -918,6 +1042,54 @@ private fun SettingsTab(viewModel: MainViewModel) {
             }
         }
 
+        // In-app App Updater
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.border(1.dp, BorderDark, RoundedCornerShape(16.dp))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("App Updates", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    StatusBadge(
+                        if (availableUpdate != null) "v${availableUpdate!!.latestVersion} available"
+                        else "v${BuildConfig.VERSION_NAME}",
+                        availableUpdate == null
+                    )
+                }
+                Text(
+                    "Checks GitHub Releases and installs new versions right inside the app without visiting a browser.",
+                    fontSize = 11.5.sp,
+                    color = TextMuted
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { viewModel.checkForAppUpdate(manual = true) },
+                        enabled = !isCheckingUpdate,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentIndigo)
+                    ) {
+                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (isCheckingUpdate) "Checking..." else "Check for Updates", fontSize = 12.5.sp)
+                    }
+                    if (availableUpdate != null) {
+                        OutlinedButton(
+                            onClick = { viewModel.openUpdateDialog() },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Update", fontSize = 12.5.sp)
+                        }
+                    }
+                }
+            }
+        }
+
         // In-app yt-dlp Updater
         Card(
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
@@ -959,7 +1131,7 @@ private fun SettingsTab(viewModel: MainViewModel) {
         }
 
         Text(
-            "UniLoader v1.1.0 • Made with ❤️ by ${DeveloperLinks.NAME}\nShare any link from another app → UniLoader",
+            "UniLoader v${BuildConfig.VERSION_NAME} • Made with ❤️ by ${DeveloperLinks.NAME}\nShare any link from another app → UniLoader",
             color = TextMuted,
             fontSize = 11.5.sp,
             modifier = Modifier.padding(bottom = 12.dp)
