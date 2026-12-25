@@ -4,6 +4,7 @@ import android.content.Context
 import com.uniloader.app.model.AppSettings
 import com.uniloader.app.model.DownloadMode
 import com.uniloader.app.model.DownloadTask
+import com.uniloader.app.model.MediaKind
 import com.uniloader.app.model.MediaPreview
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -52,6 +53,13 @@ object YtDlpEngine {
     }
 
     fun fetchPreview(url: String, cookiesFile: File?): MediaPreview {
+        // 1. Fast path for direct image/video/audio/file URLs
+        val directKind = UniversalMediaExtractor.guessDirectKindFromUrl(url)
+        if (directKind != null) {
+            UniversalMediaExtractor.fetchPreview(url, cookiesFile)?.let { return it }
+        }
+
+        // 2. Try yt-dlp for 1000+ video/audio sites
         var lastError: Exception? = null
         val attempts = buildAttempts(url, cookiesFile)
         for (attempt in attempts) {
@@ -60,7 +68,7 @@ object YtDlpEngine {
                 request.addOption("--dump-single-json")
                 request.addOption("--no-playlist")
                 request.addOption("--no-warnings")
-                request.addOption("--socket-timeout", "25")
+                request.addOption("--socket-timeout", "20")
                 request.addOption("--user-agent", attempt.userAgent)
                 if (isInstagramUrl(url)) {
                     request.addOption("--referer", "https://www.instagram.com/")
@@ -81,7 +89,14 @@ object YtDlpEngine {
                 lastError = e
             }
         }
-        throw lastError ?: IllegalStateException("Could not fetch video info")
+
+        // 3. Fallback: universal webpage photo/video extractor preview
+        try {
+            UniversalMediaExtractor.fetchPreview(url, cookiesFile)?.let { return it }
+        } catch (_: Exception) {
+        }
+
+        throw lastError ?: IllegalStateException("Could not find downloadable media on this link")
     }
 
     fun buildDownloadRequest(
@@ -92,7 +107,6 @@ object YtDlpEngine {
     ): YoutubeDLRequest {
         val request = YoutubeDLRequest(task.url)
 
-        // Safe filename + temp isolation inside app cache
         request.addOption("-o", "${outputDir.absolutePath}/%(title).75s [%(id)s].%(ext)s")
         request.addOption("--windows-filenames")
         request.addOption("--no-mtime")
@@ -112,7 +126,6 @@ object YtDlpEngine {
             request.addOption("--cookies", it.absolutePath)
         }
 
-        // Low-RAM tuning for 4GB devices
         if (settings.lowRamMode) {
             request.addOption("--concurrent-fragments", "1")
             request.addOption("--buffer-size", "64K")
@@ -127,8 +140,20 @@ object YtDlpEngine {
             request.addOption("--no-playlist")
         }
 
-        // Format / mode selection
         when (task.mode) {
+            DownloadMode.AUTO_MEDIA -> {
+                // Best single-stream MP4 up to 720p on low-RAM phones, else best available media
+                if (settings.lowRamMode) {
+                    request.addOption("-f", "best[ext=mp4][height<=720]/best[height<=720]/best")
+                } else {
+                    request.addOption("-f", "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best")
+                    request.addOption("--merge-output-format", "mp4")
+                }
+            }
+            DownloadMode.PHOTOS_ALL -> {
+                // Handled directly by UniversalMediaExtractor in DownloadService
+                request.addOption("--skip-download")
+            }
             DownloadMode.VIDEO_360 -> {
                 request.addOption("-f", "best[ext=mp4][height<=360]/bestvideo[height<=360]+bestaudio/best[height<=360]/best")
                 request.addOption("--merge-output-format", "mp4")
@@ -138,7 +163,6 @@ object YtDlpEngine {
                 request.addOption("--merge-output-format", "mp4")
             }
             DownloadMode.VIDEO_720 -> {
-                // Single stream preferred — zero merge memory overhead
                 request.addOption("-f", "best[ext=mp4][height<=720]/best[height<=720]/best")
             }
             DownloadMode.VIDEO_1080 -> {
@@ -189,15 +213,15 @@ object YtDlpEngine {
                 if (endSec <= startSec) {
                     throw IllegalArgumentException("End time must be greater than start time")
                 }
-                // Single stream + stream copy (-c copy), NO re-encoding, NO force_keyframes_at_cuts
                 request.addOption("-f", "best[ext=mp4][height<=720]/best[ext=mp4]/best[height<=720]/best")
                 request.addOption("--download-sections", "*${startSec.toInt()}-${endSec.toInt()}")
                 request.addOption("--downloader-args", "ffmpeg_o:-c copy -avoid_negative_ts make_zero")
             }
         }
 
-        // Subtitles for video modes
-        if (task.downloadSubtitles && !task.mode.isAudio && task.mode != DownloadMode.CLIP) {
+        if (task.downloadSubtitles && !task.mode.isAudio &&
+            task.mode != DownloadMode.CLIP && task.mode != DownloadMode.PHOTOS_ALL
+        ) {
             request.addOption("--write-subs")
             request.addOption("--write-auto-subs")
             request.addOption("--sub-langs", settings.subtitleLangs.ifBlank { "en,hi" })
@@ -256,5 +280,14 @@ object YtDlpEngine {
         val s = sec % 60
         return if (h > 0) String.format("%d:%02d:%02d", h, m, s)
         else String.format("%02d:%02d", m, s)
+    }
+
+    @Suppress("unused")
+    fun fallbackKindForMode(mode: DownloadMode): MediaKind {
+        return when {
+            mode == DownloadMode.PHOTOS_ALL -> MediaKind.IMAGE
+            mode.isAudio -> MediaKind.AUDIO
+            else -> MediaKind.VIDEO
+        }
     }
 }

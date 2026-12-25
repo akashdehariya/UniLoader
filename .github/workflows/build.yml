@@ -49,10 +49,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 app/build/outputs/apk/release/*.apk --clobber
+          VER="$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)"
+          TAG="v${VER}"
+          echo "Publishing release $TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" app/build/outputs/apk/release/*.apk --clobber
           else
-            gh release create v1.0.0 app/build/outputs/apk/release/*.apk \
-              --title "UniLoader v1.0.0" \
-              --notes "Universal Android Video & Audio Downloader (embedded yt-dlp + FFmpeg). Download app-arm64-v8a-release.apk for modern phones or app-universal-release.apk for any Android phone."
+            gh release create "$TAG" app/build/outputs/apk/release/*.apk \
+              --title "UniLoader $TAG" \
+              --notes "Universal Android Photo, Video & Audio Downloader by Akash Dehariya. Supports YouTube, Instagram, TikTok, Facebook, X, Pinterest, Reddit & any webpage! Download app-arm64-v8a-release.apk for modern phones or app-universal-release.apk for any phone."
           fi

@@ -31,17 +31,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,11 +61,12 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -75,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.uniloader.app.EngineInitState
 import com.uniloader.app.engine.YtDlpEngine
+import com.uniloader.app.model.DeveloperLinks
 import com.uniloader.app.model.DownloadMode
 import com.uniloader.app.model.DownloadTask
 import com.uniloader.app.model.HistoryItem
@@ -92,15 +103,20 @@ import com.uniloader.app.model.SaveLocation
 import com.uniloader.app.model.TaskStatus
 import com.uniloader.app.ui.theme.AccentCyan
 import com.uniloader.app.ui.theme.AccentIndigo
+import com.uniloader.app.ui.theme.AccentPurple
 import com.uniloader.app.ui.theme.BgDark
 import com.uniloader.app.ui.theme.BorderDark
 import com.uniloader.app.ui.theme.ErrorRed
+import com.uniloader.app.ui.theme.InstagramPink
 import com.uniloader.app.ui.theme.SuccessGreen
 import com.uniloader.app.ui.theme.SurfaceDark
 import com.uniloader.app.ui.theme.SurfaceVariantDark
+import com.uniloader.app.ui.theme.TelegramBlue
 import com.uniloader.app.ui.theme.TextMuted
 import com.uniloader.app.ui.theme.TextPrimary
 import com.uniloader.app.ui.theme.WarningAmber
+import com.uniloader.app.ui.theme.WebsiteTeal
+import com.uniloader.app.ui.theme.YouTubeRed
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -120,12 +136,24 @@ fun MainScreen(viewModel: MainViewModel) {
     Scaffold(
         containerColor = BgDark,
         bottomBar = {
-            NavigationBar(containerColor = SurfaceDark, tonalElevation = 0.dp) {
+            NavigationBar(
+                containerColor = SurfaceDark,
+                tonalElevation = 0.dp,
+                modifier = Modifier.border(width = 1.dp, color = BorderDark)
+            ) {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Color.White,
+                    selectedTextColor = AccentCyan,
+                    indicatorColor = AccentIndigo.copy(alpha = 0.35f),
+                    unselectedIconColor = TextMuted,
+                    unselectedTextColor = TextMuted
+                )
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
+                    colors = navColors,
                     icon = { Icon(Icons.Rounded.Download, contentDescription = "Download") },
-                    label = { Text("Download") }
+                    label = { Text("Download", fontWeight = FontWeight.SemiBold) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
@@ -133,14 +161,16 @@ fun MainScreen(viewModel: MainViewModel) {
                         viewModel.refreshHistory()
                         selectedTab = 1
                     },
+                    colors = navColors,
                     icon = { Icon(Icons.Rounded.History, contentDescription = "Library") },
-                    label = { Text("Queue & Files") }
+                    label = { Text("Library", fontWeight = FontWeight.SemiBold) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
+                    colors = navColors,
                     icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
-                    label = { Text("Settings") }
+                    label = { Text("Settings", fontWeight = FontWeight.SemiBold) }
                 )
             }
         }
@@ -175,7 +205,11 @@ private fun EngineBanner(state: EngineInitState, onRetry: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(AccentIndigo.copy(alpha = 0.2f))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(AccentIndigo.copy(alpha = 0.28f), AccentCyan.copy(alpha = 0.16f))
+                        )
+                    )
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -186,9 +220,10 @@ private fun EngineBanner(state: EngineInitState, onRetry: () -> Unit) {
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Setting up built-in yt-dlp & FFmpeg engine...",
+                    "Initializing yt-dlp & FFmpeg engine...",
                     color = TextPrimary,
-                    fontSize = 12.5.sp
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
                 )
             }
         }
@@ -236,78 +271,137 @@ private fun DownloadTab(
     val tasks by viewModel.tasks.collectAsState()
     val hasCookies by viewModel.hasCookies.collectAsState()
 
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val activeTask = tasks.firstOrNull {
         it.status == TaskStatus.DOWNLOADING || it.status == TaskStatus.PROCESSING
+    }
+
+    val modeGroups = remember {
+        listOf(
+            "Smart" to Icons.Rounded.AutoAwesome,
+            "Video" to Icons.Rounded.Movie,
+            "Audio" to Icons.Rounded.MusicNote,
+            "Tools" to Icons.Rounded.ContentCut
+        )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header
-        Column(modifier = Modifier.padding(top = 4.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.linearGradient(listOf(AccentIndigo, AccentCyan))),
-                    contentAlignment = Alignment.Center
+        // Gradient Hero Header Card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF1E1B4B),
+                            Color(0xFF172554),
+                            Color(0xFF0C4A6E)
+                        )
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(AccentIndigo.copy(alpha = 0.7f), AccentCyan.copy(alpha = 0.5f))
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        Icons.Rounded.Download,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(AccentIndigo, AccentPurple, AccentCyan))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.Download,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "UniLoader",
+                                    fontSize = 23.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(AccentCyan.copy(alpha = 0.2f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("v1.1", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                                }
+                            }
+                            Text(
+                                "Any Link • Photos, Videos & Audio",
+                                fontSize = 12.sp,
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    }
                 }
-                Column {
-                    Text(
-                        "UniLoader",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        "Universal Video & Audio Downloader",
-                        fontSize = 12.sp,
-                        color = TextMuted
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusBadge(if (engineReady) "Engine Ready" else "Loading...", engineReady)
+                    StatusBadge("All Media", true)
+                    StatusBadge(if (hasCookies) "Cookies On" else "No Cookies", hasCookies)
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusBadge(if (engineReady) "Engine Ready" else "Loading...", engineReady)
-                StatusBadge(if (hasCookies) "Cookies Saved" else "No Cookies", hasCookies)
             }
         }
 
         // URL Input Card
         Card(
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.border(1.dp, BorderDark, RoundedCornerShape(16.dp))
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.border(1.dp, BorderDark, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Paste Link (YouTube, Instagram, TikTok, FB, X, SoundCloud...)", fontSize = 12.sp, color = TextMuted)
+                Text(
+                    "Paste any link (Video, Reel, Photo, Post or File)",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFCBD5E1)
+                )
                 OutlinedTextField(
                     value = url,
                     onValueChange = { viewModel.setUrl(it) },
-                    placeholder = { Text("https://...") },
+                    placeholder = { Text("https://youtube.com/... instagram.com/... or any URL") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentCyan,
+                        unfocusedBorderColor = BorderDark,
+                        focusedContainerColor = SurfaceVariantDark,
+                        unfocusedContainerColor = SurfaceVariantDark
+                    ),
                     trailingIcon = {
                         if (url.isNotEmpty()) {
                             IconButton(onClick = { viewModel.setUrl("") }) {
-                                Icon(Icons.Rounded.Clear, contentDescription = "Clear")
+                                Icon(Icons.Rounded.Clear, contentDescription = "Clear", tint = TextMuted)
                             }
                         }
                     }
@@ -322,22 +416,39 @@ private fun DownloadTab(
                     ) {
                         Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Paste")
+                        Text("Paste", fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = { viewModel.fetchPreview() },
-                        enabled = engineReady && !isFetching && url.isNotBlank(),
+                        enabled = !isFetching && url.isNotBlank(),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (isFetching) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentCyan)
                         } else {
                             Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Text("Preview")
+                        Text("Preview", fontWeight = FontWeight.SemiBold)
                     }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("YouTube", "Instagram", "TikTok", "Facebook", "X", "Pinterest", "Reddit", "SoundCloud", "Web Photos")
+                        .forEach { site ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.04f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(site, fontSize = 10.5.sp, color = TextMuted)
+                            }
+                        }
                 }
             }
         }
@@ -347,22 +458,41 @@ private fun DownloadTab(
             preview?.let { info ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, AccentIndigo.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .border(1.dp, AccentCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                 ) {
                     Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!info.thumbnailUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = info.thumbnailUrl,
-                                contentDescription = info.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(width = 96.dp, height = 64.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(BgDark)
-                            )
+                            Box {
+                                AsyncImage(
+                                    model = info.thumbnailUrl,
+                                    contentDescription = info.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(width = 106.dp, height = 72.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(BgDark)
+                                )
+                                val badge = when {
+                                    info.durationSec > 0 -> YtDlpEngine.formatDuration(info.durationSec)
+                                    info.photoCount > 0 -> "${info.photoCount} Photo"
+                                    else -> ""
+                                }
+                                if (badge.isNotBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(4.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(Color.Black.copy(alpha = 0.78f))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(badge, fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                             Spacer(Modifier.width(12.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -375,47 +505,83 @@ private fun DownloadTab(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(4.dp))
-                            val meta = listOf(
-                                info.uploader.takeIf { it.isNotBlank() },
-                                YtDlpEngine.formatDuration(info.durationSec).takeIf { it.isNotBlank() },
-                                info.extractor.takeIf { it.isNotBlank() }
-                            ).filterNotNull().joinToString(" • ")
-                            if (meta.isNotBlank()) {
-                                Text(meta, fontSize = 11.5.sp, color = TextMuted, maxLines = 1)
-                            }
+                            Text(
+                                listOf(info.uploader, info.extractor).filter { it.isNotBlank() }.joinToString(" • "),
+                                fontSize = 11.5.sp,
+                                color = AccentCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Mode & Quality Selector
+        // Grouped Mode & Quality Selector
         Card(
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.border(1.dp, BorderDark, RoundedCornerShape(16.dp))
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.border(1.dp, BorderDark, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Format & Quality", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DownloadMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = selectedMode == mode,
-                            onClick = { viewModel.setMode(mode) },
-                            label = { Text(mode.label, fontSize = 12.5.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AccentIndigo.copy(alpha = 0.28f),
-                                selectedLabelColor = Color.White
-                            )
-                        )
+                Text("Select Format / Mode", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
+
+                modeGroups.forEach { (groupName, groupIcon) ->
+                    val itemsInGroup = DownloadMode.entries.filter { it.group == groupName }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(groupIcon, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(groupName, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            itemsInGroup.forEach { mode ->
+                                FilterChip(
+                                    selected = selectedMode == mode,
+                                    onClick = { viewModel.setMode(mode) },
+                                    label = {
+                                        Text(
+                                            mode.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selectedMode == mode) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(11.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = SurfaceVariantDark,
+                                        selectedContainerColor = AccentIndigo.copy(alpha = 0.36f),
+                                        selectedLabelColor = Color.White,
+                                        labelColor = TextMuted
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selectedMode == mode,
+                                        borderColor = BorderDark,
+                                        selectedBorderColor = AccentCyan
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
-                Text(selectedMode.subtitle, fontSize = 12.sp, color = AccentCyan)
 
-                // Video Clip Inputs
+                // Selected mode hint pill
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AccentCyan.copy(alpha = 0.1f))
+                        .border(1.dp, AccentCyan.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(selectedMode.subtitle, fontSize = 12.sp, color = AccentCyan, fontWeight = FontWeight.Medium)
+                }
+
+                // Clip inputs
                 AnimatedVisibility(visible = selectedMode == DownloadMode.CLIP) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -440,35 +606,51 @@ private fun DownloadTab(
                     }
                 }
 
-                // Toggles
                 if (selectedMode.isAudio) {
                     ToggleRow("Embed Thumbnail & Metadata", embedThumbnail) {
                         viewModel.setEmbedThumbnail(it)
                     }
-                } else if (selectedMode != DownloadMode.CLIP) {
+                } else if (selectedMode != DownloadMode.CLIP && selectedMode != DownloadMode.PHOTOS_ALL) {
                     ToggleRow("Embed Subtitles (en, hi)", downloadSubtitles) {
                         viewModel.setDownloadSubtitles(it)
                     }
                 }
-                ToggleRow("Download Full Playlist", downloadPlaylist) {
-                    viewModel.setDownloadPlaylist(it)
+                if (selectedMode != DownloadMode.PHOTOS_ALL) {
+                    ToggleRow("Download Full Playlist", downloadPlaylist) {
+                        viewModel.setDownloadPlaylist(it)
+                    }
                 }
             }
         }
 
-        // Download Button
-        Button(
-            onClick = { viewModel.enqueueDownload() },
-            enabled = engineReady,
+        // Gradient Download CTA
+        val canDownload = engineReady || selectedMode == DownloadMode.PHOTOS_ALL || selectedMode == DownloadMode.AUTO_MEDIA
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentIndigo)
+                .height(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (canDownload) {
+                        Brush.horizontalGradient(listOf(AccentIndigo, AccentPurple, AccentCyan))
+                    } else {
+                        Brush.horizontalGradient(listOf(SurfaceVariantDark, SurfaceVariantDark))
+                    }
+                )
+                .clickable(enabled = canDownload) { viewModel.enqueueDownload() },
+            contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Download, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Download to Gallery", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (selectedMode == DownloadMode.PHOTOS_ALL) "Save Photos to Gallery"
+                    else "Download to Gallery",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
+            }
         }
 
         // Inline Message Banner
@@ -481,6 +663,7 @@ private fun DownloadTab(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(bg)
+                        .border(1.dp, (if (isError) ErrorRed else SuccessGreen).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -492,7 +675,7 @@ private fun DownloadTab(
             }
         }
 
-        // Active Download Live Card
+        // Active Download Card
         activeTask?.let { task ->
             TaskProgressCard(
                 task = task,
@@ -501,7 +684,10 @@ private fun DownloadTab(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        // Quick Developer Social Strip on Home
+        DeveloperConnectCard(context = context, compact = true)
+
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -518,7 +704,7 @@ private fun LibraryTab(viewModel: MainViewModel) {
     ) {
         if (tasks.isNotEmpty()) {
             item {
-                Text("Active & Recent Queue", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
+                Text("Queue & Active", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = TextPrimary)
             }
             items(tasks, key = { "task_${it.id}" }) { task ->
                 TaskProgressCard(
@@ -538,14 +724,14 @@ private fun LibraryTab(viewModel: MainViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Saved Files (${history.size})",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    "Saved Media (${history.size})",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
                     color = TextPrimary
                 )
                 if (history.isNotEmpty()) {
                     TextButton(onClick = { viewModel.clearHistoryListOnly() }) {
-                        Text("Clear list", fontSize = 12.sp)
+                        Text("Clear list", fontSize = 12.sp, color = AccentCyan)
                     }
                 }
             }
@@ -553,11 +739,34 @@ private fun LibraryTab(viewModel: MainViewModel) {
 
         if (history.isEmpty()) {
             item {
-                Text(
-                    "No downloads yet. Paste any link in Download tab or share directly from YouTube / Instagram!",
-                    color = TextMuted,
-                    fontSize = 13.sp
-                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, BorderDark, RoundedCornerShape(18.dp))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Download,
+                            contentDescription = null,
+                            tint = AccentCyan,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Text("No downloads yet", fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 15.sp)
+                        Text(
+                            "Paste any video, photo, or audio link in the Download tab — or share directly from YouTube, Instagram, X, or Pinterest!",
+                            color = TextMuted,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
             }
         } else {
             items(history, key = { it.id }) { item ->
@@ -579,6 +788,7 @@ private fun SettingsTab(viewModel: MainViewModel) {
     val isUpdating by viewModel.isUpdatingEngine.collectAsState()
     val message by viewModel.message.collectAsState()
     var cookiesInput by remember { mutableStateOf("") }
+    val context = LocalContext.current
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -593,7 +803,10 @@ private fun SettingsTab(viewModel: MainViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+        Text("Settings & About", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+
+        // Developer Connect Card (Prominent!)
+        DeveloperConnectCard(context = context, compact = false)
 
         // Save Location
         Card(
@@ -603,17 +816,21 @@ private fun SettingsTab(viewModel: MainViewModel) {
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Save Location", fontWeight = FontWeight.Bold, color = TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SaveLocation.entries.forEach { loc ->
                         FilterChip(
                             selected = settings.saveLocation == loc,
                             onClick = { viewModel.updateSettings { it.copy(saveLocation = loc) } },
-                            label = { Text(loc.label, fontSize = 12.sp) }
+                            label = { Text(loc.label, fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AccentIndigo.copy(alpha = 0.35f),
+                                selectedLabelColor = Color.White
+                            )
                         )
                     }
                 }
                 Text(
-                    "Gallery mode saves videos directly into Movies/UniLoader and audio into Music/UniLoader so they show up immediately in Photos / Gallery.",
+                    "Gallery mode saves Photos → Pictures/UniLoader, Videos → Movies/UniLoader, and Audio → Music/UniLoader so everything appears immediately in Gallery.",
                     fontSize = 11.5.sp,
                     color = TextMuted
                 )
@@ -627,7 +844,7 @@ private fun SettingsTab(viewModel: MainViewModel) {
             modifier = Modifier.border(1.dp, BorderDark, RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Performance & Defaults", fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text("Performance & Subtitles", fontWeight = FontWeight.Bold, color = TextPrimary)
                 ToggleRow("Low-RAM Mode (best for 4GB phones)", settings.lowRamMode) { enabled ->
                     viewModel.updateSettings { it.copy(lowRamMode = enabled) }
                 }
@@ -658,7 +875,7 @@ private fun SettingsTab(viewModel: MainViewModel) {
                     StatusBadge(if (hasCookies) "Saved" else "Not set", hasCookies)
                 }
                 Text(
-                    "Optional: Import Netscape cookies.txt for private/login-gated Reels, posts, or age-restricted videos.",
+                    "Optional: Import Netscape cookies.txt for private/login-gated Reels, photos, posts, or age-restricted videos.",
                     fontSize = 11.5.sp,
                     color = TextMuted
                 )
@@ -710,7 +927,7 @@ private fun SettingsTab(viewModel: MainViewModel) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Update yt-dlp Engine", fontWeight = FontWeight.Bold, color = TextPrimary)
                 Text(
-                    "If a website stops downloading, update the built-in yt-dlp engine right here without reinstalling the app.",
+                    "If a site changes, update the built-in yt-dlp engine right here without reinstalling the app.",
                     fontSize = 11.5.sp,
                     color = TextMuted
                 )
@@ -742,11 +959,117 @@ private fun SettingsTab(viewModel: MainViewModel) {
         }
 
         Text(
-            "UniLoader v1.0.0 • Powered by yt-dlp & FFmpeg (embedded)\nShare any link from another app → UniLoader",
+            "UniLoader v1.1.0 • Made with ❤️ by ${DeveloperLinks.NAME}\nShare any link from another app → UniLoader",
             color = TextMuted,
             fontSize = 11.5.sp,
             modifier = Modifier.padding(bottom = 12.dp)
         )
+    }
+}
+
+@Composable
+private fun DeveloperConnectCard(context: Context, compact: Boolean) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(AccentIndigo.copy(alpha = 0.55f), AccentCyan.copy(alpha = 0.4f))
+                ),
+                RoundedCornerShape(18.dp)
+            )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 34.dp else 42.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(AccentIndigo, AccentCyan))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "AD",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        fontSize = if (compact) 12.sp else 15.sp
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        "Created by ${DeveloperLinks.NAME}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 13.sp else 15.sp,
+                        color = TextPrimary
+                    )
+                    Text(
+                        "Follow for updates, tools & new releases",
+                        fontSize = 11.5.sp,
+                        color = TextMuted
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SocialButton(
+                    label = "Telegram",
+                    icon = Icons.Rounded.Send,
+                    accent = TelegramBlue,
+                    modifier = Modifier.weight(1f)
+                ) { openExternalUrl(context, DeveloperLinks.TELEGRAM) }
+                SocialButton(
+                    label = "Instagram",
+                    icon = Icons.Rounded.CameraAlt,
+                    accent = InstagramPink,
+                    modifier = Modifier.weight(1f)
+                ) { openExternalUrl(context, DeveloperLinks.INSTAGRAM) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SocialButton(
+                    label = "YouTube",
+                    icon = Icons.Rounded.SmartDisplay,
+                    accent = YouTubeRed,
+                    modifier = Modifier.weight(1f)
+                ) { openExternalUrl(context, DeveloperLinks.YOUTUBE) }
+                SocialButton(
+                    label = "Website",
+                    icon = Icons.Rounded.Language,
+                    accent = WebsiteTeal,
+                    modifier = Modifier.weight(1f)
+                ) { openExternalUrl(context, DeveloperLinks.WEBSITE) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SocialButton(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = 0.16f))
+            .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
     }
 }
 
@@ -765,13 +1088,13 @@ private fun TaskProgressCard(
     }
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     task.title,
@@ -786,7 +1109,7 @@ private fun TaskProgressCard(
                 Text(
                     "${task.progress.toInt()}%",
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     color = accentColor
                 )
             }
@@ -794,7 +1117,7 @@ private fun TaskProgressCard(
                 progress = { (task.progress / 100f).coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(7.dp)
+                    .height(8.dp)
                     .clip(RoundedCornerShape(999.dp)),
                 color = accentColor,
                 trackColor = BgDark
@@ -809,13 +1132,13 @@ private fun TaskProgressCard(
                     if (task.etaSeconds > 0 && task.status == TaskStatus.DOWNLOADING) {
                         append(" • ETA ${YtDlpEngine.formatDuration(task.etaSeconds)}")
                     }
-                    if (task.usedFallback) append(" • Fallback")
+                    if (task.usedFallback) append(" • Smart Fallback")
                 }
                 Text(extra, fontSize = 11.sp, color = TextMuted)
                 when (task.status) {
                     TaskStatus.QUEUED, TaskStatus.DOWNLOADING, TaskStatus.PROCESSING -> {
                         TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text("Cancel", color = ErrorRed, fontSize = 12.sp)
+                            Text("Cancel", color = ErrorRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     else -> {
@@ -847,14 +1170,35 @@ private fun HistoryCard(
         SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(item.timestamp))
     }
     val sizeMb = if (item.sizeBytes > 0) String.format(Locale.US, "%.1f MB", item.sizeBytes / 1_048_576.0) else ""
+    val badgeColor = when (item.modeLabel.uppercase()) {
+        "PHOTO" -> InstagramPink
+        "AUDIO" -> AccentPurple
+        "FILE" -> WarningAmber
+        else -> AccentCyan
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderDark, RoundedCornerShape(14.dp))
+            .border(1.dp, BorderDark, RoundedCornerShape(16.dp))
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(badgeColor.copy(alpha = 0.2f))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                ) {
+                    Text(item.modeLabel, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = badgeColor)
+                }
+                Text(
+                    listOf(sizeMb, dateText).filter { it.isNotBlank() }.joinToString(" • "),
+                    fontSize = 11.sp,
+                    color = TextMuted
+                )
+            }
             Text(
                 item.title,
                 fontWeight = FontWeight.Bold,
@@ -862,11 +1206,6 @@ private fun HistoryCard(
                 color = TextPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                listOf(item.modeLabel, sizeMb, dateText).filter { it.isNotBlank() }.joinToString(" • "),
-                fontSize = 11.5.sp,
-                color = TextMuted
             )
             Text(item.displayPath, fontSize = 11.sp, color = AccentCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -907,19 +1246,30 @@ private fun StatusBadge(text: String, ok: Boolean) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(SurfaceDark)
-            .border(1.dp, BorderDark, RoundedCornerShape(999.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(Color.Black.copy(alpha = 0.28f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(color)
         )
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 11.sp, color = TextMuted, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(5.dp))
+        Text(text, fontSize = 10.5.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(context, "Could not open link", Toast.LENGTH_SHORT).show()
     }
 }
 

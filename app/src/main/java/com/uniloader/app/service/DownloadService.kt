@@ -16,9 +16,14 @@ import com.uniloader.app.MainActivity
 import com.uniloader.app.R
 import com.uniloader.app.data.MediaStoreSaver
 import com.uniloader.app.data.PreferencesStore
+import com.uniloader.app.engine.DownloadedMediaFile
+import com.uniloader.app.engine.UniversalMediaExtractor
 import com.uniloader.app.engine.YtDlpEngine
+import com.uniloader.app.model.AppSettings
+import com.uniloader.app.model.DownloadMode
 import com.uniloader.app.model.DownloadTask
 import com.uniloader.app.model.HistoryItem
+import com.uniloader.app.model.MediaKind
 import com.uniloader.app.model.TaskStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -182,142 +187,152 @@ class DownloadService : Service() {
 
         val settings = prefs.loadSettings()
         val cookies = if (prefs.hasCookies()) prefs.cookiesFile else null
-        val attempts = YtDlpEngine.buildAttempts(task.url, cookies)
 
         DownloadQueueController.updateTask(task.id) {
-            it.copy(status = TaskStatus.DOWNLOADING, progress = 0f, statusLine = "Starting...")
+            it.copy(status = TaskStatus.DOWNLOADING, progress = 0f, statusLine = "Analyzing link...")
         }
-        updateNotification("Starting: ${task.title.ifBlank { task.url }}", 0, true, task.id)
+        updateNotification("Analyzing: ${task.title.ifBlank { task.url }}", 0, true, task.id)
 
         var lastError = ""
-        var savedCount = 0
-        var lastSavedPath = ""
-        var lastSavedUri = ""
-        var lastMime = ""
         var usedFallback = false
+        val collectedFiles = mutableListOf<DownloadedMediaFile>()
 
         try {
-            for ((index, attempt) in attempts.withIndex()) {
-                if (DownloadQueueController.isCancelled(task.id)) {
-                    throw InterruptedException("Cancelled")
-                }
+            // 1. Photos-only mode -> directly use universal web photo extractor / direct image download
+            if (task.mode == DownloadMode.PHOTOS_ALL) {
+                val photos = downloadViaUniversalWeb(task, workDir, cookies, photosOnly = true)
+                collectedFiles.addAll(photos)
+            } else {
+                // 2. Check if URL itself is a direct image / video / audio / file link
+                val directKind = UniversalMediaExtractor.probeDirectMediaKind(task.url, cookies)
+                if (directKind != null && (task.mode == DownloadMode.AUTO_MEDIA || directKind == MediaKind.IMAGE || directKind == MediaKind.FILE)) {
+                    val baseName = task.url.substringBefore('?').substringAfterLast('/')
+                        .substringBeforeLast('.').ifBlank { "media_${System.currentTimeMillis()}" }
+                    val file = UniversalMediaExtractor.downloadDirectFile(
+                        mediaUrl = task.url,
+                        outputDir = workDir,
+                        referer = task.url,
+                        cookiesFile = cookies,
+                        preferredName = baseName,
+                        hintKind = directKind,
+                        onProgress = { pct, line ->
+                            DownloadQueueController.updateTask(task.id) {
+                                it.copy(status = TaskStatus.DOWNLOADING, progress = pct, statusLine = line)
+                            }
+                            updateNotification(line, pct.toInt(), false, task.id)
+                        },
+                        isCancelled = { DownloadQueueController.isCancelled(task.id) }
+                    )
+                    collectedFiles.add(file)
+                } else {
+                    // 3. Primary path: yt-dlp engine (1000+ video/audio sites)
+                    val attempts = YtDlpEngine.buildAttempts(task.url, cookies)
+                    val ignoredExts = setOf("part", "ytdl", "temp", "webp", "jpg", "jpeg", "png", "vtt", "srt")
 
-                // Clean temp dir before each retry attempt
-                workDir.listFiles()?.forEach { it.deleteRecursively() }
-                usedFallback = attempt.isFallback
+                    for ((index, attempt) in attempts.withIndex()) {
+                        if (DownloadQueueController.isCancelled(task.id)) {
+                            throw InterruptedException("Cancelled")
+                        }
 
-                if (index > 0) {
-                    DownloadQueueController.updateTask(task.id) {
-                        it.copy(statusLine = "Retrying (${attempt.label})...", usedFallback = true)
+                        workDir.listFiles()?.forEach { it.deleteRecursively() }
+                        usedFallback = attempt.isFallback
+
+                        if (index > 0) {
+                            DownloadQueueController.updateTask(task.id) {
+                                it.copy(statusLine = "Retrying (${attempt.label})...", usedFallback = true)
+                            }
+                        }
+
+                        try {
+                            val request = YtDlpEngine.buildDownloadRequest(task, workDir, settings, attempt)
+                            YtDlpEngine.executeDownload(request, task.id) { progress, eta, line ->
+                                val clamped = progress.coerceIn(0f, 100f)
+                                val cleanLine = line.trim().take(120)
+                                val isMerging = cleanLine.contains("[Merger]", true) ||
+                                    cleanLine.contains("[ExtractAudio]", true) ||
+                                    cleanLine.contains("[EmbedThumbnail]", true) ||
+                                    cleanLine.contains("[Metadata]", true)
+
+                                DownloadQueueController.updateTask(task.id) {
+                                    it.copy(
+                                        status = if (isMerging) TaskStatus.PROCESSING else TaskStatus.DOWNLOADING,
+                                        progress = if (clamped > 0f) clamped else it.progress,
+                                        etaSeconds = eta,
+                                        statusLine = cleanLine.ifEmpty { it.statusLine },
+                                        usedFallback = usedFallback
+                                    )
+                                }
+                                updateNotification(
+                                    if (isMerging) "Processing media..." else "${task.title.ifBlank { "Downloading" }} (${clamped.toInt()}%)",
+                                    clamped.toInt(),
+                                    clamped <= 0f && !isMerging,
+                                    task.id
+                                )
+                            }
+
+                            val outputFiles = workDir.walkTopDown()
+                                .filter { it.isFile && it.length() > 0L && it.extension.lowercase() !in ignoredExts }
+                                .toList()
+
+                            if (outputFiles.isEmpty()) {
+                                throw IllegalStateException("No video/audio file produced")
+                            }
+
+                            outputFiles.forEach { file ->
+                                val kind = MediaStoreSaver.detectKind(
+                                    file,
+                                    if (task.mode.isAudio) MediaKind.AUDIO else MediaKind.VIDEO
+                                )
+                                collectedFiles.add(DownloadedMediaFile(file, kind))
+                            }
+                            break
+                        } catch (e: InterruptedException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (DownloadQueueController.isCancelled(task.id)) {
+                                throw InterruptedException("Cancelled")
+                            }
+                            lastError = e.message ?: "Download failed"
+                            if (index == attempts.lastIndex) break
+                        }
                     }
-                }
 
-                try {
-                    val request = YtDlpEngine.buildDownloadRequest(task, workDir, settings, attempt)
-                    YtDlpEngine.executeDownload(request, task.id) { progress, eta, line ->
-                        val clamped = progress.coerceIn(0f, 100f)
-                        val cleanLine = line.trim().take(120)
-                        val isMerging = cleanLine.contains("[Merger]", true) ||
-                            cleanLine.contains("[ExtractAudio]", true) ||
-                            cleanLine.contains("[EmbedThumbnail]", true) ||
-                            cleanLine.contains("[Metadata]", true)
-
+                    // 4. Smart universal fallback for AUTO_MEDIA: grab photos & videos straight from webpage!
+                    if (collectedFiles.isEmpty() && task.mode == DownloadMode.AUTO_MEDIA &&
+                        !DownloadQueueController.isCancelled(task.id)
+                    ) {
+                        usedFallback = true
                         DownloadQueueController.updateTask(task.id) {
                             it.copy(
-                                status = if (isMerging) TaskStatus.PROCESSING else TaskStatus.DOWNLOADING,
-                                progress = if (clamped > 0f) clamped else it.progress,
-                                etaSeconds = eta,
-                                statusLine = cleanLine.ifEmpty { it.statusLine },
-                                usedFallback = usedFallback
+                                status = TaskStatus.DOWNLOADING,
+                                progress = 10f,
+                                statusLine = "Scanning page for photos & videos...",
+                                usedFallback = true
                             )
                         }
-                        updateNotification(
-                            if (isMerging) "Processing media..." else "${task.title.ifBlank { "Downloading" }} (${clamped.toInt()}%)",
-                            clamped.toInt(),
-                            clamped <= 0f && !isMerging,
-                            task.id
-                        )
+                        try {
+                            val webItems = downloadViaUniversalWeb(task, workDir, cookies, photosOnly = false)
+                            collectedFiles.addAll(webItems)
+                        } catch (e: InterruptedException) {
+                            throw e
+                        } catch (webErr: Exception) {
+                            if (lastError.isBlank()) lastError = webErr.message ?: "No media found"
+                        }
                     }
-
-                    // Collect downloaded media files (exclude partial / temp thumbnails)
-                    val ignoredExts = setOf("part", "ytdl", "temp", "webp", "jpg", "jpeg", "png", "vtt", "srt")
-                    val outputFiles = workDir.walkTopDown()
-                        .filter { it.isFile && it.length() > 0L && it.extension.lowercase() !in ignoredExts }
-                        .toList()
-
-                    if (outputFiles.isEmpty()) {
-                        throw IllegalStateException("No output media file was created")
-                    }
-
-                    DownloadQueueController.updateTask(task.id) {
-                        it.copy(status = TaskStatus.PROCESSING, progress = 99f, statusLine = "Saving to Gallery...")
-                    }
-
-                    val currentHistory = prefs.loadHistory().toMutableList()
-                    for (file in outputFiles) {
-                        val saved = MediaStoreSaver.saveToPublicMedia(
-                            context = applicationContext,
-                            sourceFile = file,
-                            isAudio = task.mode.isAudio,
-                            location = settings.saveLocation
-                        )
-                        savedCount++
-                        lastSavedPath = saved.displayPath
-                        lastSavedUri = saved.uri.toString()
-                        lastMime = saved.mimeType
-
-                        val title = file.nameWithoutExtension.ifBlank { task.title.ifBlank { "Media" } }
-                        currentHistory.add(
-                            0,
-                            HistoryItem(
-                                id = UUID.randomUUID().toString(),
-                                title = title,
-                                url = task.url,
-                                modeLabel = task.mode.label,
-                                uriString = saved.uri.toString(),
-                                displayPath = saved.displayPath,
-                                mimeType = saved.mimeType,
-                                sizeBytes = saved.sizeBytes,
-                                timestamp = System.currentTimeMillis()
-                            )
-                        )
-                    }
-                    prefs.saveHistory(currentHistory)
-                    break
-                } catch (e: InterruptedException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (DownloadQueueController.isCancelled(task.id)) {
-                        throw InterruptedException("Cancelled")
-                    }
-                    lastError = e.message ?: "Download failed"
-                    if (index == attempts.lastIndex) break
                 }
             }
 
-            if (savedCount > 0) {
-                DownloadQueueController.updateTask(task.id) {
-                    it.copy(
-                        status = TaskStatus.COMPLETED,
-                        progress = 100f,
-                        etaSeconds = 0L,
-                        statusLine = if (savedCount > 1) "$savedCount files saved" else "Saved to $lastSavedPath",
-                        savedUri = lastSavedUri,
-                        displayPath = lastSavedPath,
-                        mimeType = lastMime,
-                        usedFallback = usedFallback
-                    )
-                }
-                showCompletionNotification("Saved: ${task.title.ifBlank { lastSavedPath }}")
+            if (collectedFiles.isNotEmpty()) {
+                saveCollectedFiles(task, settings, collectedFiles, usedFallback)
             } else {
                 val hint = if (YtDlpEngine.isInstagramUrl(task.url) && cookies == null) {
-                    "\nTip: Add Instagram cookies.txt in Settings."
+                    "\nTip: Add Instagram cookies.txt in Settings for private/photo posts."
                 } else ""
                 DownloadQueueController.updateTask(task.id) {
                     it.copy(
                         status = TaskStatus.FAILED,
                         statusLine = "Failed",
-                        errorMessage = (lastError.ifBlank { "Download failed" }) + hint
+                        errorMessage = (lastError.ifBlank { "No downloadable photo or video found on this link." }) + hint
                     )
                 }
             }
@@ -325,10 +340,153 @@ class DownloadService : Service() {
             DownloadQueueController.updateTask(task.id) {
                 it.copy(status = TaskStatus.CANCELLED, statusLine = "Cancelled")
             }
+        } catch (e: Exception) {
+            DownloadQueueController.updateTask(task.id) {
+                it.copy(
+                    status = TaskStatus.FAILED,
+                    statusLine = "Failed",
+                    errorMessage = e.message ?: "Download failed"
+                )
+            }
         } finally {
             DownloadQueueController.clearCancelledFlag(task.id)
             workDir.deleteRecursively()
         }
+    }
+
+    private fun downloadViaUniversalWeb(
+        task: DownloadTask,
+        workDir: File,
+        cookies: File?,
+        photosOnly: Boolean
+    ): List<DownloadedMediaFile> {
+        val directKind = UniversalMediaExtractor.probeDirectMediaKind(task.url, cookies)
+        if (directKind != null && (!photosOnly || directKind == MediaKind.IMAGE)) {
+            val baseName = task.url.substringBefore('?').substringAfterLast('/')
+                .substringBeforeLast('.').ifBlank { "media_${System.currentTimeMillis()}" }
+            val single = UniversalMediaExtractor.downloadDirectFile(
+                mediaUrl = task.url,
+                outputDir = workDir,
+                referer = task.url,
+                cookiesFile = cookies,
+                preferredName = baseName,
+                hintKind = directKind,
+                onProgress = { pct, line ->
+                    DownloadQueueController.updateTask(task.id) {
+                        it.copy(status = TaskStatus.DOWNLOADING, progress = pct, statusLine = line)
+                    }
+                    updateNotification(line, pct.toInt(), false, task.id)
+                },
+                isCancelled = { DownloadQueueController.isCancelled(task.id) }
+            )
+            return listOf(single)
+        }
+
+        val extracted = UniversalMediaExtractor.extractWebMedia(
+            pageUrl = task.url,
+            cookiesFile = cookies,
+            photosOnly = photosOnly,
+            maxItems = 20
+        )
+        if (extracted.items.isEmpty()) {
+            throw IllegalStateException("No photos or videos found on this webpage.")
+        }
+
+        val downloaded = mutableListOf<DownloadedMediaFile>()
+        val total = extracted.items.size
+        extracted.items.forEachIndexed { idx, media ->
+            if (DownloadQueueController.isCancelled(task.id)) throw InterruptedException("Cancelled")
+            val itemLabel = "Downloading ${idx + 1}/$total (${media.kind.label})..."
+            val overallPct = ((idx.toFloat() / total.toFloat()) * 90f).coerceIn(5f, 95f)
+            DownloadQueueController.updateTask(task.id) {
+                it.copy(status = TaskStatus.DOWNLOADING, progress = overallPct, statusLine = itemLabel)
+            }
+            updateNotification(itemLabel, overallPct.toInt(), false, task.id)
+
+            try {
+                val safeTitle = "${extracted.title.take(50)}_${idx + 1}"
+                val file = UniversalMediaExtractor.downloadDirectFile(
+                    mediaUrl = media.url,
+                    outputDir = workDir,
+                    referer = task.url,
+                    cookiesFile = cookies,
+                    preferredName = safeTitle,
+                    hintKind = media.kind,
+                    onProgress = { _, _ -> },
+                    isCancelled = { DownloadQueueController.isCancelled(task.id) }
+                )
+                downloaded.add(file)
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (_: Exception) {
+                // Skip individual broken image/video while keeping valid ones
+            }
+        }
+        return downloaded
+    }
+
+    private fun saveCollectedFiles(
+        task: DownloadTask,
+        settings: AppSettings,
+        collectedFiles: List<DownloadedMediaFile>,
+        usedFallback: Boolean
+    ) {
+        DownloadQueueController.updateTask(task.id) {
+            it.copy(status = TaskStatus.PROCESSING, progress = 99f, statusLine = "Saving to Gallery...")
+        }
+
+        val currentHistory = prefs.loadHistory().toMutableList()
+        var savedCount = 0
+        var lastSavedPath = ""
+        var lastSavedUri = ""
+        var lastMime = ""
+
+        for (mediaFile in collectedFiles) {
+            val saved = MediaStoreSaver.saveToPublicMedia(
+                context = applicationContext,
+                sourceFile = mediaFile.file,
+                isAudioFallback = task.mode.isAudio,
+                location = settings.saveLocation,
+                explicitKind = mediaFile.kind
+            )
+            savedCount++
+            lastSavedPath = saved.displayPath
+            lastSavedUri = saved.uri.toString()
+            lastMime = saved.mimeType
+
+            val title = mediaFile.file.nameWithoutExtension.ifBlank { task.title.ifBlank { "Media" } }
+            currentHistory.add(
+                0,
+                HistoryItem(
+                    id = UUID.randomUUID().toString(),
+                    title = title,
+                    url = task.url,
+                    modeLabel = saved.kind.label,
+                    uriString = saved.uri.toString(),
+                    displayPath = saved.displayPath,
+                    mimeType = saved.mimeType,
+                    sizeBytes = saved.sizeBytes,
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+        }
+        prefs.saveHistory(currentHistory)
+
+        DownloadQueueController.updateTask(task.id) {
+            it.copy(
+                status = TaskStatus.COMPLETED,
+                progress = 100f,
+                etaSeconds = 0L,
+                statusLine = if (savedCount > 1) "$savedCount files saved to Gallery!" else "Saved to $lastSavedPath",
+                savedUri = lastSavedUri,
+                displayPath = lastSavedPath,
+                mimeType = lastMime,
+                usedFallback = usedFallback
+            )
+        }
+        showCompletionNotification(
+            if (savedCount > 1) "$savedCount files saved!" else "Saved: ${lastSavedPath.substringAfterLast('/')}"
+        )
     }
 
     private fun createNotificationChannel() {
@@ -338,7 +496,7 @@ class DownloadService : Service() {
                 "Downloads",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Active video and audio download progress"
+                description = "Active video, photo and audio download progress"
             }
             notificationManager.createNotificationChannel(channel)
         }

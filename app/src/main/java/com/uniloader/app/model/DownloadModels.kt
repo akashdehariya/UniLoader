@@ -1,28 +1,104 @@
 package com.uniloader.app.model
 
+object DeveloperLinks {
+    const val NAME = "Akash Dehariya"
+    const val TELEGRAM = "https://t.me/Starrrr_Link"
+    const val INSTAGRAM = "https://www.instagram.com/ig.akash_dehariya"
+    const val WEBSITE = "https://akashdehariya.github.io/Akash-Dehariya/"
+    const val YOUTUBE = "https://yt.openinapp.co/d9mt0"
+}
+
+enum class MediaKind(val label: String) {
+    VIDEO("VIDEO"),
+    AUDIO("AUDIO"),
+    IMAGE("PHOTO"),
+    FILE("FILE")
+}
+
 enum class DownloadMode(
     val id: String,
     val label: String,
     val subtitle: String,
+    val group: String,
     val isAudio: Boolean = false
 ) {
-    VIDEO_720("video_720", "720p MP4", "Single stream • Low RAM & Fast"),
-    VIDEO_1080("video_1080", "1080p MP4", "Full HD video"),
-    VIDEO_BEST("video_best", "Best / 4K", "Highest available quality"),
-    VIDEO_480("video_480", "480p MP4", "Data saver"),
-    VIDEO_360("video_360", "360p MP4", "Smallest video size"),
-    AUDIO_MP3_320("mp3_320", "MP3 320k", "High quality + Thumbnail", isAudio = true),
-    AUDIO_MP3_192("mp3_192", "MP3 192k", "Balanced audio + Thumbnail", isAudio = true),
-    AUDIO_M4A("m4a", "M4A Audio", "Original AAC/M4A + Thumbnail", isAudio = true),
-    CLIP("clip", "Video Clip", "Start–End (-c copy, no re-encode)");
+    AUTO_MEDIA(
+        "auto_media",
+        "Auto (All)",
+        "Smart detect • Downloads video, photo, audio or direct file",
+        "Smart"
+    ),
+    PHOTOS_ALL(
+        "photos_all",
+        "Photos / Images",
+        "Saves all photos & high-res images straight to Gallery",
+        "Smart"
+    ),
+    VIDEO_720(
+        "video_720",
+        "720p MP4",
+        "Single stream • Low RAM & fastest",
+        "Video"
+    ),
+    VIDEO_1080(
+        "video_1080",
+        "1080p MP4",
+        "Full HD video",
+        "Video"
+    ),
+    VIDEO_BEST(
+        "video_best",
+        "Best / 4K",
+        "Highest available quality",
+        "Video"
+    ),
+    VIDEO_480(
+        "video_480",
+        "480p MP4",
+        "Data saver video",
+        "Video"
+    ),
+    VIDEO_360(
+        "video_360",
+        "360p MP4",
+        "Smallest video size",
+        "Video"
+    ),
+    AUDIO_MP3_320(
+        "mp3_320",
+        "MP3 320k",
+        "Studio quality audio + Thumbnail",
+        "Audio",
+        isAudio = true
+    ),
+    AUDIO_MP3_192(
+        "mp3_192",
+        "MP3 192k",
+        "Balanced audio + Thumbnail",
+        "Audio",
+        isAudio = true
+    ),
+    AUDIO_M4A(
+        "m4a",
+        "M4A Audio",
+        "Original AAC/M4A + Thumbnail",
+        "Audio",
+        isAudio = true
+    ),
+    CLIP(
+        "clip",
+        "Video Clip",
+        "Start–End time (-c copy, no re-encode)",
+        "Tools"
+    );
 
     companion object {
-        fun fromId(id: String): DownloadMode = entries.firstOrNull { it.id == id } ?: VIDEO_720
+        fun fromId(id: String): DownloadMode = entries.firstOrNull { it.id == id } ?: AUTO_MEDIA
     }
 }
 
 enum class SaveLocation(val id: String, val label: String) {
-    GALLERY("gallery", "Gallery (Movies / Music)"),
+    GALLERY("gallery", "Gallery (Movies / Pictures / Music)"),
     DOWNLOADS("downloads", "Download / UniLoader");
 
     companion object {
@@ -45,7 +121,8 @@ data class MediaPreview(
     val uploader: String,
     val durationSec: Long,
     val thumbnailUrl: String?,
-    val extractor: String
+    val extractor: String,
+    val photoCount: Int = 0
 )
 
 data class DownloadTask(
@@ -83,7 +160,7 @@ data class HistoryItem(
 )
 
 data class AppSettings(
-    val defaultMode: DownloadMode = DownloadMode.VIDEO_720,
+    val defaultMode: DownloadMode = DownloadMode.AUTO_MEDIA,
     val saveLocation: SaveLocation = SaveLocation.GALLERY,
     val lowRamMode: Boolean = true,
     val embedThumbnail: Boolean = true,

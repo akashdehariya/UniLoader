@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import com.uniloader.app.model.MediaKind
 import com.uniloader.app.model.SaveLocation
 import java.io.File
 
@@ -16,49 +17,82 @@ data class SavedMediaResult(
     val uri: Uri,
     val displayPath: String,
     val mimeType: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val kind: MediaKind
 )
 
 object MediaStoreSaver {
 
     private const val SUBFOLDER = "UniLoader"
 
-    fun guessMimeType(file: File, isAudioFallback: Boolean): String {
+    fun detectKind(file: File, fallbackKind: MediaKind = MediaKind.VIDEO): MediaKind {
+        return when (file.extension.lowercase()) {
+            "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif" -> MediaKind.IMAGE
+            "mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v" -> MediaKind.VIDEO
+            "mp3", "m4a", "opus", "ogg", "wav", "flac", "aac" -> MediaKind.AUDIO
+            "pdf", "zip", "rar", "7z", "apk", "txt", "doc", "docx" -> MediaKind.FILE
+            else -> fallbackKind
+        }
+    }
+
+    fun guessMimeType(file: File, kind: MediaKind): String {
         val ext = file.extension.lowercase()
         return when (ext) {
-            "mp4" -> "video/mp4"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "heic" -> "image/heic"
+            "heif" -> "image/heif"
+            "bmp" -> "image/bmp"
+            "mp4", "m4v" -> "video/mp4"
             "mkv" -> "video/x-matroska"
             "webm" -> "video/webm"
             "mov" -> "video/quicktime"
+            "avi" -> "video/x-msvideo"
+            "3gp" -> "video/3gpp"
             "mp3" -> "audio/mpeg"
             "m4a" -> "audio/mp4"
+            "aac" -> "audio/aac"
             "opus" -> "audio/opus"
             "ogg" -> "audio/ogg"
             "wav" -> "audio/wav"
             "flac" -> "audio/flac"
+            "pdf" -> "application/pdf"
+            "zip" -> "application/zip"
             else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                ?: if (isAudioFallback) "audio/*" else "video/*"
+                ?: when (kind) {
+                    MediaKind.IMAGE -> "image/*"
+                    MediaKind.AUDIO -> "audio/*"
+                    MediaKind.VIDEO -> "video/*"
+                    MediaKind.FILE -> "application/octet-stream"
+                }
         }
     }
 
     /**
-     * Saves a downloaded file into Android MediaStore so it appears immediately
-     * in Gallery / Photos / Music apps without needing Termux:API.
+     * Saves photos, videos, audio, or generic files into Android MediaStore
+     * so Gallery / Photos / Music update immediately without Termux:API.
      */
     fun saveToPublicMedia(
         context: Context,
         sourceFile: File,
-        isAudio: Boolean,
-        location: SaveLocation
+        isAudioFallback: Boolean,
+        location: SaveLocation,
+        explicitKind: MediaKind? = null
     ): SavedMediaResult {
-        val mimeType = guessMimeType(sourceFile, isAudio)
+        val kind = explicitKind ?: detectKind(
+            sourceFile,
+            if (isAudioFallback) MediaKind.AUDIO else MediaKind.VIDEO
+        )
+        val mimeType = guessMimeType(sourceFile, kind)
         val fileName = sanitizeFileName(sourceFile.name)
         val sizeBytes = sourceFile.length()
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveViaMediaStoreQ(context, sourceFile, fileName, mimeType, isAudio, location, sizeBytes)
+            saveViaMediaStoreQ(context, sourceFile, fileName, mimeType, kind, location, sizeBytes)
         } else {
-            saveLegacyPublic(context, sourceFile, fileName, mimeType, isAudio, location, sizeBytes)
+            saveLegacyPublic(context, sourceFile, fileName, mimeType, kind, location, sizeBytes)
         }
     }
 
@@ -67,18 +101,23 @@ object MediaStoreSaver {
         sourceFile: File,
         fileName: String,
         mimeType: String,
-        isAudio: Boolean,
+        kind: MediaKind,
         location: SaveLocation,
         sizeBytes: Long
     ): SavedMediaResult {
         val resolver = context.contentResolver
         val (collection, relativeDir, prettyDir) = when {
-            location == SaveLocation.DOWNLOADS -> Triple(
+            location == SaveLocation.DOWNLOADS || kind == MediaKind.FILE -> Triple(
                 MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
                 "${Environment.DIRECTORY_DOWNLOADS}/$SUBFOLDER",
                 "Download/$SUBFOLDER"
             )
-            isAudio -> Triple(
+            kind == MediaKind.IMAGE -> Triple(
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                "${Environment.DIRECTORY_PICTURES}/$SUBFOLDER",
+                "Pictures/$SUBFOLDER"
+            )
+            kind == MediaKind.AUDIO -> Triple(
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
                 "${Environment.DIRECTORY_MUSIC}/$SUBFOLDER",
                 "Music/$SUBFOLDER"
@@ -115,7 +154,8 @@ object MediaStoreSaver {
                 uri = itemUri,
                 displayPath = "$prettyDir/$fileName",
                 mimeType = mimeType,
-                sizeBytes = sizeBytes
+                sizeBytes = sizeBytes,
+                kind = kind
             )
         } catch (e: Exception) {
             resolver.delete(itemUri, null, null)
@@ -129,13 +169,14 @@ object MediaStoreSaver {
         sourceFile: File,
         fileName: String,
         mimeType: String,
-        isAudio: Boolean,
+        kind: MediaKind,
         location: SaveLocation,
         sizeBytes: Long
     ): SavedMediaResult {
         val baseDirType = when {
-            location == SaveLocation.DOWNLOADS -> Environment.DIRECTORY_DOWNLOADS
-            isAudio -> Environment.DIRECTORY_MUSIC
+            location == SaveLocation.DOWNLOADS || kind == MediaKind.FILE -> Environment.DIRECTORY_DOWNLOADS
+            kind == MediaKind.IMAGE -> Environment.DIRECTORY_PICTURES
+            kind == MediaKind.AUDIO -> Environment.DIRECTORY_MUSIC
             else -> Environment.DIRECTORY_MOVIES
         }
         val targetDir = File(Environment.getExternalStoragePublicDirectory(baseDirType), SUBFOLDER)
@@ -146,7 +187,10 @@ object MediaStoreSaver {
         val nameNoExt = target.nameWithoutExtension
         val ext = target.extension
         while (target.exists()) {
-            target = File(targetDir, if (ext.isNotEmpty()) "${nameNoExt}_$counter.$ext" else "${nameNoExt}_$counter")
+            target = File(
+                targetDir,
+                if (ext.isNotEmpty()) "${nameNoExt}_$counter.$ext" else "${nameNoExt}_$counter"
+            )
             counter++
         }
 
@@ -172,12 +216,13 @@ object MediaStoreSaver {
             uri = uri,
             displayPath = "$baseDirType/$SUBFOLDER/${target.name}",
             mimeType = mimeType,
-            sizeBytes = sizeBytes
+            sizeBytes = sizeBytes,
+            kind = kind
         )
     }
 
     private fun sanitizeFileName(raw: String): String {
         val cleaned = raw.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1F]+"), "_").trim(' ', '.')
-        return cleaned.ifEmpty { "media_${System.currentTimeMillis()}.mp4" }.take(120)
+        return cleaned.ifEmpty { "media_${System.currentTimeMillis()}" }.take(120)
     }
 }
