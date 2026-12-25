@@ -35,11 +35,14 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
@@ -90,6 +93,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -458,6 +462,21 @@ private fun DownloadTab(
                                 color = Color(0xFFCBD5E1)
                             )
                         }
+                    }
+                    IconButton(
+                        onClick = { shareAppLink(context) },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Share,
+                            contentDescription = "Share App",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -929,6 +948,9 @@ private fun SettingsTab(viewModel: MainViewModel) {
     ) {
         Text("Settings & About", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
 
+        // Dedicated About App & Share Card
+        AboutAppCard(context = context)
+
         // Developer Connect Card (Prominent!)
         DeveloperConnectCard(context = context, compact = false)
 
@@ -1140,6 +1162,92 @@ private fun SettingsTab(viewModel: MainViewModel) {
 }
 
 @Composable
+private fun AboutAppCard(context: Context) {
+    val clipboard = LocalClipboardManager.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, AccentCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("About App", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
+                }
+                StatusBadge("v${BuildConfig.VERSION_NAME}", true)
+            }
+            Text(
+                "UniLoader is a free universal downloader for photos, videos, audio, playlists & direct files from any link — no Termux required. Share the link below with friends!",
+                fontSize = 12.sp,
+                color = TextMuted
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(SurfaceVariantDark)
+                    .border(1.dp, BorderDark, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    DeveloperLinks.RELEASES_LATEST,
+                    fontSize = 11.5.sp,
+                    color = AccentCyan,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { shareAppLink(context) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentIndigo)
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Share App", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(DeveloperLinks.RELEASES_LATEST))
+                        Toast.makeText(context, "App download link copied!", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy Link", fontSize = 12.5.sp)
+                }
+            }
+            SocialButton(
+                label = "Open on GitHub (Source & Releases)",
+                icon = Icons.Rounded.Code,
+                accent = AccentCyan,
+                modifier = Modifier.fillMaxWidth()
+            ) { openExternalUrl(context, DeveloperLinks.GITHUB_REPO) }
+        }
+    }
+}
+
+@Composable
 private fun DeveloperConnectCard(context: Context, compact: Boolean) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
@@ -1217,6 +1325,12 @@ private fun DeveloperConnectCard(context: Context, compact: Boolean) {
                     modifier = Modifier.weight(1f)
                 ) { openExternalUrl(context, DeveloperLinks.WEBSITE) }
             }
+            SocialButton(
+                label = "GitHub (Share App / Source)",
+                icon = Icons.Rounded.Code,
+                accent = AccentCyan,
+                modifier = Modifier.fillMaxWidth()
+            ) { openExternalUrl(context, DeveloperLinks.GITHUB_REPO) }
         }
     }
 }
@@ -1431,6 +1545,24 @@ private fun StatusBadge(text: String, ok: Boolean) {
         )
         Spacer(Modifier.width(5.dp))
         Text(text, fontSize = 10.5.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun shareAppLink(context: Context) {
+    val text = "Download UniLoader — Universal Photo, Video & Audio Downloader (No Termux needed!)\n\n" +
+        "Latest APK: ${DeveloperLinks.RELEASES_LATEST}\n" +
+        "GitHub: ${DeveloperLinks.GITHUB_REPO}\n" +
+        "Telegram: ${DeveloperLinks.TELEGRAM}"
+    try {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "UniLoader App")
+            putExtra(Intent.EXTRA_TEXT, text)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share UniLoader App"))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Could not share app link", Toast.LENGTH_SHORT).show()
     }
 }
 

@@ -2,6 +2,8 @@ package com.uniloader.app.model
 
 object DeveloperLinks {
     const val NAME = "Akash Dehariya"
+    const val GITHUB_REPO = "https://github.com/akashdehariya/UniLoader"
+    const val RELEASES_LATEST = "https://github.com/akashdehariya/UniLoader/releases/latest"
     const val TELEGRAM = "https://t.me/Starrrr_Link"
     const val INSTAGRAM = "https://www.instagram.com/ig.akash_dehariya"
     const val WEBSITE = "https://akashdehariya.github.io/Akash-Dehariya/"

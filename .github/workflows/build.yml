@@ -73,5 +73,8 @@ jobs:
           else
             gh release create "$TAG" app/build/outputs/apk/release/*.apk \
               --title "UniLoader $TAG" \
-              --notes "Universal Android Photo, Video & Audio Downloader by Akash Dehariya. Now includes In-App Auto-Updater! Download app-arm64-v8a-release.apk for modern phones or app-universal-release.apk for any phone."
+              --notes "What's new in $TAG:
+- Dedicated About App card with 1-tap Share App Link, Copy Link & GitHub repo button
+- Quick Share App button added right on the Home header
+- GitHub link added to Developer Connect section"
           fi
