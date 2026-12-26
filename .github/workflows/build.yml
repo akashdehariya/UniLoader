@@ -73,5 +73,5 @@ jobs:
           else
             gh release create "$TAG" app/build/outputs/apk/release/*.apk \
               --title "UniLoader $TAG" \
-              --notes "What's new in ${TAG}: Built-in 1-Tap Instagram Login inside Settings (no manual cookies.txt export needed!), direct Login button on failed Instagram cards, plus smart /share/ redirect & public embed fallback for Instagram Reels."
+              --notes "What's new in ${TAG}: Fixed blank Instagram Login WebView (full-height layout, reload button, blocked intent:// redirects, error status) and removed confusing cookies.txt UI — now just simple 1-Tap Login to Instagram!"
           fi

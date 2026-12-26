@@ -483,7 +483,7 @@ private fun DownloadTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusBadge(if (engineReady) "Engine Ready" else "Loading...", engineReady)
                     StatusBadge("Auto HQ", true)
-                    StatusBadge(if (hasCookies) "Cookies On" else "No Cookies", hasCookies)
+                    StatusBadge(if (hasCookies) "IG Connected" else "IG Login", hasCookies)
                 }
                 val updateBanner by viewModel.availableUpdate.collectAsState()
                 updateBanner?.let { upd ->
@@ -976,19 +976,11 @@ private fun SettingsTab(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsState()
     val hasCookies by viewModel.hasCookies.collectAsState()
     val isUpdating by viewModel.isUpdatingEngine.collectAsState()
-    val isSyncingCookies by viewModel.isSyncingCookies.collectAsState()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val message by viewModel.message.collectAsState()
-    var cookiesInput by remember { mutableStateOf("") }
-    var cookiesUrlInput by remember(settings.cookiesSourceUrl) { mutableStateOf(settings.cookiesSourceUrl) }
     val context = LocalContext.current
 
-    val filePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importCookiesUri(it) }
-    }
     val igLoginLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { res ->
@@ -1063,7 +1055,7 @@ private fun SettingsTab(viewModel: MainViewModel) {
             }
         }
 
-        // Cookies Manager
+        // Clean Instagram Login Card (no messy cookies.txt UI!)
         Card(
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
             shape = RoundedCornerShape(16.dp),
@@ -1075,11 +1067,11 @@ private fun SettingsTab(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Instagram / X Cookies", fontWeight = FontWeight.Bold, color = TextPrimary)
-                    StatusBadge(if (hasCookies) "Saved" else "Not set", hasCookies)
+                    Text("Instagram Account", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    StatusBadge(if (hasCookies) "Connected" else "Not connected", hasCookies)
                 }
                 Text(
-                    "Easiest way: sign into Instagram once inside the app (no cookies.txt export needed!). Your login stays private on this phone only.",
+                    "Log in once inside the app to download all Instagram Reels, Posts & /share/ links smoothly. Your login stays private on your phone only.",
                     fontSize = 11.5.sp,
                     color = TextMuted
                 )
@@ -1094,63 +1086,14 @@ private fun SettingsTab(viewModel: MainViewModel) {
                     Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (hasCookies) "Reconnect Instagram Login" else "Login to Instagram (Easy)",
-                        fontSize = 13.sp,
+                        if (hasCookies) "Reconnect Instagram" else "Login to Instagram",
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
-                OutlinedTextField(
-                    value = cookiesUrlInput,
-                    onValueChange = { cookiesUrlInput = it },
-                    label = { Text("Private cookies.txt URL (optional https://)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                OutlinedButton(
-                    onClick = { viewModel.syncCookiesFromUrl(cookiesUrlInput) },
-                    enabled = !isSyncingCookies && cookiesUrlInput.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (isSyncingCookies) "Syncing..." else "Sync from Private URL", fontSize = 12.sp)
-                }
-                OutlinedTextField(
-                    value = cookiesInput,
-                    onValueChange = { cookiesInput = it },
-                    placeholder = { Text("# Netscape HTTP Cookie File...") },
-                    minLines = 3,
-                    maxLines = 5,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { filePicker.launch(arrayOf("text/plain", "*/*")) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Import File", fontSize = 12.sp)
-                    }
-                    Button(
-                        onClick = {
-                            viewModel.saveCookiesText(cookiesInput)
-                            cookiesInput = ""
-                        },
-                        enabled = cookiesInput.isNotBlank(),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Save Text", fontSize = 12.sp)
-                    }
-                }
                 if (hasCookies) {
                     TextButton(onClick = { viewModel.clearCookies() }) {
-                        Text("Remove saved cookies", color = ErrorRed)
+                        Text("Logout / Disconnect Instagram", color = ErrorRed)
                     }
                 }
             }
