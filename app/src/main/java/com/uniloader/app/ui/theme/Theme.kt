@@ -5,18 +5,18 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val BgDark = Color(0xFF070A12)
-val SurfaceDark = Color(0xFF101726)
-val SurfaceVariantDark = Color(0xFF172138)
-val BorderDark = Color(0xFF263352)
-val AccentIndigo = Color(0xFF6366F1)
-val AccentPurple = Color(0xFF8B5CF6)
-val AccentCyan = Color(0xFF22D3EE)
-val SuccessGreen = Color(0xFF10B981)
-val ErrorRed = Color(0xFFEF4444)
-val WarningAmber = Color(0xFFF59E0B)
-val TextPrimary = Color(0xFFF5F7FF)
-val TextMuted = Color(0xFF94A3B8)
+val BgDark = Color(0xFF060812)
+val SurfaceDark = Color(0xFF0E1424)
+val SurfaceVariantDark = Color(0xFF162038)
+val BorderDark = Color(0xFF28375A)
+val AccentIndigo = Color(0xFF7C3AED)
+val AccentPurple = Color(0xFFA855F7)
+val AccentCyan = Color(0xFF00E5FF)
+val SuccessGreen = Color(0xFF10E59B)
+val ErrorRed = Color(0xFFFF4D6D)
+val WarningAmber = Color(0xFFFFB020)
+val TextPrimary = Color(0xFFF8FAFF)
+val TextMuted = Color(0xFF94A6C6)
 
 // Social brand accents
 val TelegramBlue = Color(0xFF229ED9)
@@ -28,7 +28,7 @@ private val UniLoaderColorScheme = darkColorScheme(
     primary = AccentIndigo,
     onPrimary = Color.White,
     secondary = AccentCyan,
-    onSecondary = Color(0xFF042F2E),
+    onSecondary = Color(0xFF021E24),
     tertiary = AccentPurple,
     background = BgDark,
     onBackground = TextPrimary,

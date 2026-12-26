@@ -35,9 +35,10 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Prepare permanent signing keystore (if configured)
+      - name: Prepare permanent signing keystore & Firebase config
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/uniloader-release.p12"
@@ -45,6 +46,12 @@ jobs:
             echo "Permanent signing keystore loaded."
           else
             echo "No KEYSTORE_BASE64 secret set; using debug keystore fallback."
+          fi
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+            echo "Firebase google-services.json loaded."
+          else
+            echo "No GOOGLE_SERVICES_JSON_BASE64 secret set; building without Firebase."
           fi
 
       - name: Build APKs (arm64, armeabi-v7a, universal)
@@ -73,5 +80,5 @@ jobs:
           else
             gh release create "$TAG" app/build/outputs/apk/release/*.apk \
               --title "UniLoader $TAG" \
-              --notes "What's new in ${TAG}: Fixed blank Instagram Login WebView (full-height layout, reload button, blocked intent:// redirects, error status) and removed confusing cookies.txt UI — now just simple 1-Tap Login to Instagram!"
+              --notes "What's new in ${TAG}: Bold neon UI redesign (floating pill nav bar, vibrant gradients, refreshed cards), plus privacy-safe Firebase Analytics for real-time active users & anonymous platform stats!"
           fi

@@ -237,42 +237,72 @@ fun MainScreen(viewModel: MainViewModel) {
     Scaffold(
         containerColor = BgDark,
         bottomBar = {
-            NavigationBar(
-                containerColor = SurfaceDark,
-                tonalElevation = 0.dp,
-                modifier = Modifier.border(width = 1.dp, color = BorderDark)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(BgDark)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                val navColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.White,
-                    selectedTextColor = AccentCyan,
-                    indicatorColor = AccentIndigo.copy(alpha = 0.35f),
-                    unselectedIconColor = TextMuted,
-                    unselectedTextColor = TextMuted
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    colors = navColors,
-                    icon = { Icon(Icons.Rounded.Download, contentDescription = "Download") },
-                    label = { Text("Download", fontWeight = FontWeight.SemiBold) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = {
-                        viewModel.refreshHistory()
-                        selectedTab = 1
-                    },
-                    colors = navColors,
-                    icon = { Icon(Icons.Rounded.History, contentDescription = "Library") },
-                    label = { Text("Library", fontWeight = FontWeight.SemiBold) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    colors = navColors,
-                    icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
-                    label = { Text("Settings", fontWeight = FontWeight.SemiBold) }
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF131B33), Color(0xFF1B1538), Color(0xFF0E2235))
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.horizontalGradient(
+                                listOf(AccentIndigo.copy(alpha = 0.55f), AccentCyan.copy(alpha = 0.45f))
+                            ),
+                            RoundedCornerShape(24.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val navItems = listOf(
+                        Triple(0, "Download", Icons.Rounded.Download),
+                        Triple(1, "Library", Icons.Rounded.History),
+                        Triple(2, "Settings", Icons.Rounded.Settings)
+                    )
+                    navItems.forEach { (idx, title, icon) ->
+                        val active = selectedTab == idx
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(
+                                    if (active) Brush.horizontalGradient(listOf(AccentIndigo, AccentCyan))
+                                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                )
+                                .clickable {
+                                    if (idx == 1) viewModel.refreshHistory()
+                                    selectedTab = idx
+                                }
+                                .padding(horizontal = if (active) 16.dp else 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = title,
+                                tint = if (active) Color(0xFF050814) else TextMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            if (active) {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    title,
+                                    color = Color(0xFF050814),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.5.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     ) { innerPadding ->
@@ -394,26 +424,26 @@ private fun DownloadTab(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Gradient Hero Header Card
+        // Vibrant Multi-Stop Neon Hero Header Card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.linearGradient(
                         listOf(
+                            Color(0xFF3B0764),
                             Color(0xFF1E1B4B),
-                            Color(0xFF172554),
-                            Color(0xFF0C4A6E)
+                            Color(0xFF083344)
                         )
                     )
                 )
                 .border(
-                    1.dp,
+                    1.5.dp,
                     Brush.linearGradient(
-                        listOf(AccentIndigo.copy(alpha = 0.7f), AccentCyan.copy(alpha = 0.5f))
+                        listOf(InstagramPink.copy(alpha = 0.65f), AccentIndigo.copy(alpha = 0.75f), AccentCyan.copy(alpha = 0.7f))
                     ),
-                    RoundedCornerShape(22.dp)
+                    RoundedCornerShape(24.dp)
                 )
                 .padding(16.dp)
         ) {
@@ -579,18 +609,27 @@ private fun DownloadTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("YouTube", "Instagram", "TikTok", "Facebook", "X", "Pinterest", "Reddit", "SoundCloud", "Web Photos")
-                        .forEach { site ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color.White.copy(alpha = 0.04f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(site, fontSize = 10.5.sp, color = TextMuted)
-                            }
+                    val platforms = listOf(
+                        "YouTube" to YouTubeRed,
+                        "Instagram" to InstagramPink,
+                        "TikTok" to AccentCyan,
+                        "Facebook" to Color(0xFF3B82F6),
+                        "X" to Color(0xFF94A3B8),
+                        "Pinterest" to Color(0xFFE11D48),
+                        "Reddit" to Color(0xFFFF6B2B),
+                        "SoundCloud" to WarningAmber
+                    )
+                    platforms.forEach { (site, tint) ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(tint.copy(alpha = 0.14f))
+                                .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                        ) {
+                            Text(site, fontSize = 10.5.sp, color = Color(0xFFF1F5F9), fontWeight = FontWeight.SemiBold)
                         }
+                    }
                 }
             }
         }
@@ -790,14 +829,19 @@ private fun DownloadTab(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .height(58.dp)
+                .clip(RoundedCornerShape(18.dp))
                 .background(
                     if (canDownload) {
-                        Brush.horizontalGradient(listOf(AccentIndigo, AccentPurple, AccentCyan))
+                        Brush.horizontalGradient(listOf(AccentIndigo, InstagramPink, AccentCyan))
                     } else {
                         Brush.horizontalGradient(listOf(SurfaceVariantDark, SurfaceVariantDark))
                     }
+                )
+                .border(
+                    1.dp,
+                    if (canDownload) Color.White.copy(alpha = 0.28f) else BorderDark,
+                    RoundedCornerShape(18.dp)
                 )
                 .clickable(enabled = canDownload) { viewModel.enqueueDownload() },
             contentAlignment = Alignment.Center

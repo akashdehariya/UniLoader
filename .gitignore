@@ -12,3 +12,5 @@ captures/
 *.aab
 *.keystore
 *.jks
+google-services.json
+app/google-services.json

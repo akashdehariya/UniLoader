@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.uniloader.app.MainActivity
 import com.uniloader.app.R
+import com.uniloader.app.analytics.AppAnalytics
 import com.uniloader.app.data.MediaStoreSaver
 import com.uniloader.app.data.PreferencesStore
 import com.uniloader.app.engine.DownloadedMediaFile
@@ -191,6 +192,7 @@ class DownloadService : Service() {
         DownloadQueueController.updateTask(task.id) {
             it.copy(status = TaskStatus.DOWNLOADING, progress = 0f, statusLine = "Analyzing link...")
         }
+        AppAnalytics.logDownloadStarted(task.mode.id, task.url)
         updateNotification("Analyzing: ${task.title.ifBlank { task.url }}", 0, true, task.id)
 
         var lastError = ""
@@ -336,6 +338,7 @@ class DownloadService : Service() {
                         errorMessage = (lastError.ifBlank { "No downloadable photo or video found on this link." }) + hint
                     )
                 }
+                AppAnalytics.logDownloadFailed(task.mode.id, task.url)
             }
         } catch (_: InterruptedException) {
             DownloadQueueController.updateTask(task.id) {
@@ -522,6 +525,11 @@ class DownloadService : Service() {
                 usedFallback = usedFallback
             )
         }
+        AppAnalytics.logDownloadCompleted(
+            task.mode.id,
+            collectedFiles.firstOrNull()?.kind?.label ?: "MEDIA",
+            savedCount
+        )
         showCompletionNotification(
             if (savedCount > 1) "$savedCount files saved!" else "Saved: ${lastSavedPath.substringAfterLast('/')}"
         )

@@ -2,6 +2,7 @@ package com.uniloader.app
 
 import android.app.Application
 import android.util.Log
+import com.uniloader.app.analytics.AppAnalytics
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,7 @@ class UniLoaderApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppAnalytics.init(this)
         initEngines()
     }
 

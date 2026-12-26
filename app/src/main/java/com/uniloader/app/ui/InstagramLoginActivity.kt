@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.uniloader.app.analytics.AppAnalytics
 import com.uniloader.app.data.PreferencesStore
 import com.uniloader.app.ui.theme.AccentCyan
 import com.uniloader.app.ui.theme.BgDark
@@ -131,6 +132,7 @@ class InstagramLoginActivity : ComponentActivity() {
         }
 
         PreferencesStore(applicationContext).saveCookies(sb.toString())
+        AppAnalytics.logEvent("instagram_login_saved")
         Toast.makeText(this, "Instagram connected!", Toast.LENGTH_SHORT).show()
         setResult(Activity.RESULT_OK)
         finish()
