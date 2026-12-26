@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import android.app.Activity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -860,6 +861,13 @@ private fun LibraryTab(viewModel: MainViewModel) {
     val tasks by viewModel.tasks.collectAsState()
     val history by viewModel.history.collectAsState()
     val context = LocalContext.current
+    val igLoginLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            viewModel.refreshCookiesState()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -874,7 +882,10 @@ private fun LibraryTab(viewModel: MainViewModel) {
                 TaskProgressCard(
                     task = task,
                     onCancel = { viewModel.cancelTask(task.id) },
-                    onDismiss = { viewModel.removeTask(task.id) }
+                    onDismiss = { viewModel.removeTask(task.id) },
+                    onLoginInstagram = if (task.status == TaskStatus.FAILED && YtDlpEngine.isInstagramUrl(task.url)) {
+                        { igLoginLauncher.launch(Intent(context, InstagramLoginActivity::class.java)) }
+                    } else null
                 )
             }
         }
@@ -978,6 +989,13 @@ private fun SettingsTab(viewModel: MainViewModel) {
     ) { uri ->
         uri?.let { viewModel.importCookiesUri(it) }
     }
+    val igLoginLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            viewModel.refreshCookiesState()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1061,10 +1079,26 @@ private fun SettingsTab(viewModel: MainViewModel) {
                     StatusBadge(if (hasCookies) "Saved" else "Not set", hasCookies)
                 }
                 Text(
-                    "Optional: Import Netscape cookies.txt locally for private/login-gated Reels or posts. Security tip: never upload personal cookies.txt to a public GitHub repo.",
+                    "Easiest way: sign into Instagram once inside the app (no cookies.txt export needed!). Your login stays private on this phone only.",
                     fontSize = 11.5.sp,
                     color = TextMuted
                 )
+                Button(
+                    onClick = {
+                        igLoginLauncher.launch(Intent(context, InstagramLoginActivity::class.java))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = InstagramPink)
+                ) {
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (hasCookies) "Reconnect Instagram Login" else "Login to Instagram (Easy)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 OutlinedTextField(
                     value = cookiesUrlInput,
                     onValueChange = { cookiesUrlInput = it },
@@ -1422,7 +1456,8 @@ private fun TaskProgressCard(
     task: DownloadTask,
     onCancel: () -> Unit,
     onDismiss: (() -> Unit)? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLoginInstagram: (() -> Unit)? = null
 ) {
     val accentColor = when (task.status) {
         TaskStatus.COMPLETED -> SuccessGreen
@@ -1496,6 +1531,18 @@ private fun TaskProgressCard(
             }
             if (task.errorMessage.isNotBlank()) {
                 Text(task.errorMessage, color = Color(0xFFFECACA), fontSize = 11.5.sp, maxLines = 4)
+                if (onLoginInstagram != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = onLoginInstagram,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = InstagramPink)
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Login Instagram to Unlock", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             } else if (task.statusLine.isNotBlank()) {
                 Text(task.statusLine, color = TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

@@ -314,6 +314,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun refreshCookiesState() {
+        _hasCookies.value = prefs.hasCookies()
+    }
+
     fun clearCookies() {
         prefs.clearCookies()
         _hasCookies.value = false

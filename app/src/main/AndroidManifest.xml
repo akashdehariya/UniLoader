@@ -44,6 +44,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.InstagramLoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.UniLoader"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".service.DownloadService"
             android:exported="false"

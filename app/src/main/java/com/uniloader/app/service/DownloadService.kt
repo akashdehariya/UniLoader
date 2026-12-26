@@ -327,7 +327,7 @@ class DownloadService : Service() {
                 saveCollectedFiles(task, settings, collectedFiles, usedFallback)
             } else {
                 val hint = if (YtDlpEngine.isInstagramUrl(task.url) && cookies == null) {
-                    "\nTip: Add Instagram cookies.txt in Settings for private/photo posts."
+                    "\nTip: Tap 'Login Instagram' below (or in Settings) once on this phone to download this Reel!"
                 } else ""
                 DownloadQueueController.updateTask(task.id) {
                     it.copy(
@@ -381,6 +381,43 @@ class DownloadService : Service() {
                 isCancelled = { DownloadQueueController.isCancelled(task.id) }
             )
             return listOf(single)
+        }
+
+        // Try Instagram public /share/ + /embed/captioned/ extractor first (works without login for many Reels!)
+        if (YtDlpEngine.isInstagramUrl(task.url)) {
+            val embedResult = UniversalMediaExtractor.extractInstagramEmbed(task.url, cookies)
+            if (embedResult != null && embedResult.items.isNotEmpty()) {
+                val out = mutableListOf<DownloadedMediaFile>()
+                val total = embedResult.items.size
+                embedResult.items.forEachIndexed { idx, media ->
+                    if (DownloadQueueController.isCancelled(task.id)) throw InterruptedException("Cancelled")
+                    val lbl = "Downloading Instagram ${idx + 1}/$total (${media.kind.label})..."
+                    DownloadQueueController.updateTask(task.id) {
+                        it.copy(status = TaskStatus.DOWNLOADING, progress = 25f, statusLine = lbl)
+                    }
+                    try {
+                        val file = UniversalMediaExtractor.downloadDirectFile(
+                            mediaUrl = media.url,
+                            outputDir = workDir,
+                            referer = "https://www.instagram.com/",
+                            cookiesFile = cookies,
+                            preferredName = "${embedResult.title}_${idx + 1}",
+                            hintKind = media.kind,
+                            onProgress = { pct, line ->
+                                DownloadQueueController.updateTask(task.id) {
+                                    it.copy(status = TaskStatus.DOWNLOADING, progress = pct, statusLine = line)
+                                }
+                            },
+                            isCancelled = { DownloadQueueController.isCancelled(task.id) }
+                        )
+                        out.add(file)
+                    } catch (e: InterruptedException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                }
+                if (out.isNotEmpty()) return out
+            }
         }
 
         val extracted = UniversalMediaExtractor.extractWebMedia(

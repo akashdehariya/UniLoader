@@ -178,6 +178,85 @@ object UniversalMediaExtractor {
     }
 
     /**
+     * Resolves Instagram /share/... links and tries public /embed/captioned/ pages
+     * which often return direct video_url or display_url without login cookies.
+     */
+    fun extractInstagramEmbed(pageUrl: String, cookiesFile: File?): WebExtractionResult? {
+        val lower = pageUrl.lowercase()
+        if (!lower.contains("instagram.com") && !lower.contains("instagr.am")) return null
+
+        val resolvedUrl = resolveRedirects(pageUrl)
+        val shortcode = Regex("/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").find(resolvedUrl)?.groupValues?.get(1)
+            ?: return null
+
+        val embedUrls = listOf(
+            "https://www.instagram.com/reel/$shortcode/embed/captioned/",
+            "https://www.instagram.com/p/$shortcode/embed/captioned/"
+        )
+        val cookieHeader = loadCookieHeader(cookiesFile, resolvedUrl)
+
+        for (embedUrl in embedUrls) {
+            try {
+                val html = fetchHtml(embedUrl, cookieHeader)
+                val videos = linkedSetOf<String>()
+                val images = linkedSetOf<String>()
+
+                Regex("\"video_url\"\\s*:\\s*\"(https?:\\\\?/\\\\?/[^\"]+)\"").findAll(html).forEach {
+                    cleanExtractedUrl(unescapeJsonUrl(it.groupValues[1]), embedUrl)?.let { u -> videos.add(u) }
+                }
+                Regex("src=\"(https://[^\"]+\\.mp4[^\"]*)\"", RegexOption.IGNORE_CASE).findAll(html).forEach {
+                    cleanExtractedUrl(it.groupValues[1], embedUrl)?.let { u -> videos.add(u) }
+                }
+                Regex("\"display_url\"\\s*:\\s*\"(https?:\\\\?/\\\\?/[^\"]+)\"").findAll(html).forEach {
+                    cleanExtractedUrl(unescapeJsonUrl(it.groupValues[1]), embedUrl)?.let { u ->
+                        if (!shouldIgnore(u)) images.add(u)
+                    }
+                }
+                Regex("class=\"EmbeddedMediaImage\"[^>]+src=\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+                    .findAll(html).forEach {
+                        cleanExtractedUrl(it.groupValues[1], embedUrl)?.let { u ->
+                            if (!shouldIgnore(u)) images.add(u)
+                        }
+                    }
+
+                val items = mutableListOf<DiscoveredMediaItem>()
+                videos.forEach { items.add(DiscoveredMediaItem(it, MediaKind.VIDEO)) }
+                if (items.isEmpty()) {
+                    images.forEach { items.add(DiscoveredMediaItem(it, MediaKind.IMAGE)) }
+                }
+                if (items.isNotEmpty()) {
+                    return WebExtractionResult(title = "Instagram_$shortcode", items = items.take(15))
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun resolveRedirects(startUrl: String): String {
+        var current = startUrl
+        repeat(5) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = openConnection(current, "GET", current, null)
+                conn.instanceFollowRedirects = false
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location") ?: return current
+                    current = cleanExtractedUrl(loc, current) ?: return current
+                } else {
+                    return current
+                }
+            } catch (_: Exception) {
+                return current
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        return current
+    }
+
+    /**
      * Parses OpenGraph, Twitter Card, JSON-LD, Instagram/Pinterest/X/Reddit embedded URLs,
      * and HTML <img>/<video> tags from any webpage.
      */
